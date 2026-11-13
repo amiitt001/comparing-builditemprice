@@ -83,6 +83,8 @@ points) so every screen is populated on first run.
 - Role-based route guards on both client and server.
 - Responsive layout down to small phones, including an off-canvas filter drawer.
 - Keyboard skip link, focus styles, reduced-motion support and semantic landmarks.
+- 33 material-specific studio images generated as local SVGs — cards, comparison hero and supplier
+  catalogue tables stay visual with zero external image requests.
 - Zero-install database option: PGlite (PostgreSQL compiled to WASM) persists to disk.
 
 ## Pages and routes
@@ -158,6 +160,10 @@ project2/
 │  ├─ index.html
 │  ├─ vite.config.js
 │  ├─ .env.example
+│  ├─ scripts/
+│  │  └─ generate-material-images.mjs  # generates 33 SVGs + slug lookup
+│  ├─ public/
+│  │  └─ materials/            # generated material product images
 │  └─ src/
 │     ├─ api.js                 # fetch wrapper, token store, ApiError
 │     ├─ App.jsx                # routes + role guards
@@ -165,7 +171,7 @@ project2/
 │     ├─ context/               # AuthContext, AppDataContext
 │     ├─ hooks/                 # useApi
 │     ├─ pages/                 # 13 route components
-│     ├─ lib/                   # formatting helpers
+│     ├─ lib/                   # formatting helpers + material image map
 │     └─ styles/                # base.css + responsive.css
 └─ server/
    ├─ package.json
@@ -202,6 +208,13 @@ npm run seed
 
 The API auto-seeds on first boot when the database is empty (`AUTO_SEED=true`). Startup takes a few
 seconds because it writes 10,500 historical price points.
+
+Material product images are committed under `client/public/materials`. If you add or rename a material
+in `server/src/db/data.js`, regenerate them with:
+
+```bash
+npm run images -w client
+```
 
 ### Production-style single service
 

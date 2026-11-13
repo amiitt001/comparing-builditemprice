@@ -1,3 +1,5 @@
+import { materialImage } from '../lib/materialImages';
+
 const ART = {
   cement: (
     <g fill="currentColor">
@@ -93,7 +95,24 @@ const ART = {
   ),
 };
 
-export default function MaterialArt({ accent = 'cement', className = '', label }) {
+export default function MaterialArt({ accent = 'cement', slug, className = '', label }) {
+  const image = slug ? materialImage(slug) : null;
+
+  if (image) {
+    return (
+      <div className={`art art--${accent} art--photo ${className}`}>
+        <img
+          className="art__img"
+          src={image}
+          alt={label || ''}
+          loading="lazy"
+          decoding="async"
+        />
+        <span className="art__sheen" aria-hidden="true" />
+      </div>
+    );
+  }
+
   return (
     <div className={`art art--${accent} ${className}`} role="img" aria-label={label ? `${label} illustration` : undefined}>
       <svg viewBox="0 0 160 96" className="art__svg" aria-hidden="true">

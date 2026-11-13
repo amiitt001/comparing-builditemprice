@@ -191,7 +191,7 @@ export default function Compare() {
           <section className="compare-head">
             <div className="container">
               <div className="compare-head__main">
-                <MaterialArt accent={material?.accent} className="art--hero" label={material?.name} />
+                <MaterialArt accent={material?.accent} slug={material?.slug} className="art--hero" label={material?.name} />
                 <div className="compare-head__copy">
                   <div className="compare-head__chips">
                     <Badge tone="ink">{material?.category}</Badge>

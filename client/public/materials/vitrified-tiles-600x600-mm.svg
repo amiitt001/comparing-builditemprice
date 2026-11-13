@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="600 × 600 mm material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f0eafa"/><stop offset="1" stop-color="#d1c5e6"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient><linearGradient id="tileFace" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eee9f7"/><stop offset="1" stop-color="#d8cfeb"/>
+  </linearGradient>
+  <linearGradient id="tileBack" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e3dcf2"/><stop offset="1" stop-color="#c8bcdd"/>
+  </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g filter="url(#soft)">
+    <g transform="rotate(-11 260 220)">
+      <rect x="156" y="116" width="236" height="224" rx="8" fill="url(#tileBack)" stroke="#bcb0d4"/>
+    </g>
+    <g transform="rotate(9 392 220)">
+      <rect x="300" y="108" width="230" height="220" rx="8" fill="url(#tileBack)" stroke="#bcb0d4"/>
+    </g>
+    <g transform="rotate(-3 318 218)">
+      <rect x="196" y="96" width="244" height="236" rx="8" fill="url(#tileFace)" stroke="#b7a9d2" stroke-width="1.6"/>
+      <path d="M210 302 L326 108 L392 108 L268 318 Z" fill="#fff" opacity=".3"/>
+      <path d="M238 120 C 280 160 252 214 310 250 M286 110 C 330 154 300 206 344 250" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none"/>
+      <path d="M222 268 C 266 240 310 292 356 252" stroke="#8e7cae" stroke-opacity=".25" stroke-width="2" fill="none"/>
+      <rect x="196" y="316" width="244" height="10" rx="4" fill="#9d8eb9" opacity=".55"/>
+    </g>
+  </g>
+  <g fill="#fff">
+    <path d="M480 128l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" opacity=".8"/>
+    <path d="M508 178l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z" opacity=".6"/>
+  </g>
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#655587">600 × 600 mm</text>
+  </g>
+</svg>

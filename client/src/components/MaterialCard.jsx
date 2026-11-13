@@ -9,7 +9,7 @@ export default function MaterialCard({ material, city }) {
   return (
     <article className="mcard">
       <Link to={`/materials/${material.slug}${query}`} className="mcard__visual" aria-label={`Compare ${material.name}`}>
-        <MaterialArt accent={material.accent} label={material.name} />
+        <MaterialArt accent={material.accent} slug={material.slug} label={material.name} />
         {material.priceChangePct !== null && material.priceChangePct !== undefined && (
           <span className="mcard__delta">
             <PriceDelta value={material.priceChangePct} />

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="40 mm material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#faf0d5"/><stop offset="1" stop-color="#e9d5a0"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient><linearGradient id="pileShade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#6e5b37" stop-opacity=".22"/>
+  </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g filter="url(#soft)">
+    <path d="M112 318 C 138 258 210 214 316 218 C 424 214 502 264 530 318 Z" fill="#9d978e"/>
+    <path d="M112 318 C 138 258 210 214 316 218 C 424 214 502 264 530 318 Z" fill="url(#pileShade)" opacity=".55"/>
+    <g><circle cx="176.6" cy="295.8" r="12.7" fill="#98938b" opacity=".9"/><circle cx="347.4" cy="315.7" r="11.9" fill="#857f77" opacity=".9"/><circle cx="261.6" cy="221.9" r="12.3" fill="#aaa49b" opacity=".9"/><circle cx="454.2" cy="235.2" r="7.9" fill="#98938b" opacity=".9"/><circle cx="494.5" cy="263.6" r="9.2" fill="#857f77" opacity=".9"/><circle cx="257.5" cy="272.0" r="7.6" fill="#aaa49b" opacity=".9"/><circle cx="296.5" cy="240.9" r="12.5" fill="#98938b" opacity=".9"/><circle cx="138.1" cy="223.9" r="12.0" fill="#857f77" opacity=".9"/><circle cx="469.4" cy="264.8" r="8.0" fill="#aaa49b" opacity=".9"/><circle cx="519.6" cy="311.4" r="11.6" fill="#98938b" opacity=".9"/><circle cx="287.1" cy="285.6" r="8.1" fill="#857f77" opacity=".9"/><circle cx="456.6" cy="243.1" r="11.2" fill="#aaa49b" opacity=".9"/><circle cx="405.2" cy="312.5" r="8.9" fill="#98938b" opacity=".9"/><circle cx="248.7" cy="261.2" r="10.9" fill="#857f77" opacity=".9"/><circle cx="229.6" cy="269.0" r="13.2" fill="#aaa49b" opacity=".9"/><circle cx="233.5" cy="227.3" r="13.3" fill="#98938b" opacity=".9"/><circle cx="275.6" cy="255.3" r="8.4" fill="#857f77" opacity=".9"/><circle cx="173.5" cy="296.5" r="12.9" fill="#aaa49b" opacity=".9"/><circle cx="227.9" cy="284.0" r="8.5" fill="#98938b" opacity=".9"/><circle cx="437.2" cy="277.5" r="8.1" fill="#857f77" opacity=".9"/><circle cx="164.3" cy="270.6" r="7.7" fill="#aaa49b" opacity=".9"/><circle cx="370.3" cy="249.4" r="12.1" fill="#98938b" opacity=".9"/><circle cx="448.3" cy="252.9" r="7.7" fill="#857f77" opacity=".9"/><circle cx="181.2" cy="290.8" r="12.4" fill="#aaa49b" opacity=".9"/><circle cx="335.4" cy="294.2" r="13.6" fill="#98938b" opacity=".9"/><circle cx="174.6" cy="237.2" r="12.2" fill="#857f77" opacity=".9"/><circle cx="435.0" cy="284.5" r="7.0" fill="#aaa49b" opacity=".9"/><circle cx="174.1" cy="252.5" r="10.5" fill="#98938b" opacity=".9"/><circle cx="240.1" cy="270.0" r="10.4" fill="#857f77" opacity=".9"/><circle cx="511.5" cy="296.5" r="11.9" fill="#aaa49b" opacity=".9"/><circle cx="121.4" cy="286.4" r="13.4" fill="#98938b" opacity=".9"/><circle cx="445.2" cy="262.8" r="12.5" fill="#857f77" opacity=".9"/><circle cx="290.9" cy="269.6" r="10.0" fill="#aaa49b" opacity=".9"/><circle cx="289.6" cy="302.0" r="9.6" fill="#98938b" opacity=".9"/></g>
+    <path d="M150 300 C 220 274 262 262 316 260" stroke="#fff" stroke-opacity=".28" stroke-width="3" fill="none"/>
+  </g>
+  <g transform="translate(446 258)">
+    <polygon points="0,18 44,0 122,0 78,18" fill="#d2b072"/>
+    <polygon points="0,18 78,18 78,72 0,72" fill="#a98246"/>
+    <polygon points="78,18 122,0 122,54 78,72" fill="#8d6a37"/>
+    <text x="39" y="51" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="10" font-weight="800" fill="#f6e8c9">1 BRASS</text>
+  </g>
+  
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#9c8236">40 mm</text>
+  </g>
+</svg>

@@ -151,7 +151,7 @@ export default function Landing() {
                       to={`/materials/${m.slug}${heroCity ? `?city=${encodeURIComponent(heroCity)}` : ''}`}
                       className="rate-row"
                     >
-                      <MaterialArt accent={m.accent} className="art--thumb" />
+                      <MaterialArt accent={m.accent} slug={m.slug} className="art--thumb" label={m.name} />
                       <div className="rate-row__body">
                         <strong>{m.name}</strong>
                         <span>

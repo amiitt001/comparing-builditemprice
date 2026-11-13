@@ -315,7 +315,7 @@ PostgreSQL 14+ compatible; same DDL runs on PGlite.
 | --- | --- | --- |
 | `users` | `id`, `name`, `email` (unique lower), `password_hash`, `role`, `status` | Roles: contractor, supplier, admin; status: active, suspended |
 | `suppliers` | `id`, `user_id` (unique FK), `company_name`, `city`, `state`, `category`, `lat/lng`, `rating`, `verified`, `delivery_radius_km`, `gstin` | One portal account per supplier; coordinates power distance |
-| `materials` | `id`, `name`, `slug` (unique), `category`, `brand`, `unit`, `unit_note`, `specification`, `accent` | 33 seeded materials; accent drives artwork |
+| `materials` | `id`, `name`, `slug` (unique), `category`, `brand`, `unit`, `unit_note`, `specification`, `accent` | 33 seeded materials; slug resolves a generated studio image |
 | `listings` | `id`, `supplier_id`, `material_id`, `price`, `stock_status`, `min_order_qty`, `delivery_available`, `notes`, `updated_at` | Unique (supplier, material); price > 0 |
 | `price_history` | `id`, `listing_id`, `price`, `recorded_at` | 70 days of points per listing (10,500 seeded) |
 | `bookmarks` | `user_id`, `supplier_id`, `created_at` | Composite PK |
@@ -355,7 +355,9 @@ Highlights:
 ## 13. UX and design
 
 - **Visual language:** warm editorial serif headings (Fraunces) with geometric sans body (Manrope),
-  ink/navy surfaces and per-category accent colours; material artwork generated in CSS/SVG.
+  ink/navy surfaces and per-category accent colours; each material also has a local studio-style SVG
+  product image, mapped by slug and rendered through a shared `MaterialArt` component with the
+  category artwork as a fallback.
 - **Navigation:** sticky header, primary links, role-aware actions, city selector, mobile burger with
   full-screen nav.
 - **Forms:** inline validation, disabled/submitting states, clear success/error toasts.

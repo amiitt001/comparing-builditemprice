@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="BWP · 19 mm material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f6e9d6"/><stop offset="1" stop-color="#dfc19a"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient><linearGradient id="woodFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e7bd83"/>
+      <stop offset=".55" stop-color="#d3a268"/>
+      <stop offset="1" stop-color="#bd8a4f"/>
+    </linearGradient>
+    <linearGradient id="woodBack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d9ad75"/>
+      <stop offset="1" stop-color="#b98750"/>
+    </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g filter="url(#soft)">
+    <g transform="rotate(-9 280 218)">
+      <rect x="160" y="96" width="252" height="228" rx="6" fill="url(#woodBack)" stroke="#a57c4c"/>
+      <path d="M398 96 h12 v228 h-12" fill="#8b6136" opacity=".7"/>
+    </g>
+    <g transform="rotate(5 356 220)">
+      <rect x="250" y="88" width="250" height="232" rx="6" fill="url(#woodFace)" stroke="#a57c4c"/>
+      <g><path d="M220 118 C 270 106, 330 132, 402 116" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.18"/><path d="M228 140 C 272 128, 333 154, 402 138" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.24"/><path d="M236 162 C 274 150, 336 176, 402 160" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.3"/><path d="M220 184 C 276 172, 339 198, 402 182" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.36"/><path d="M228 206 C 278 194, 342 220, 402 204" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.18"/><path d="M236 228 C 280 216, 345 242, 402 226" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.24"/><path d="M220 250 C 282 238, 348 264, 402 248" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.3"/><path d="M228 272 C 284 260, 351 286, 402 270" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.36"/><path d="M236 294 C 286 282, 354 308, 402 292" stroke="#9a6a34" stroke-width="2" fill="none" opacity="0.18"/></g>
+      <path d="M486 88 h14 v232 h-14" fill="#7d552e" opacity=".65"/>
+      <path d="M486 88 h14 M486 108 h14 M486 128 h14 M486 148 h14 M486 168 h14 M486 188 h14 M486 208 h14 M486 228 h14 M486 248 h14 M486 268 h14 M486 288 h14 M486 308 h14" stroke="#5f3f22" stroke-opacity=".55" stroke-width="2"/>
+      <rect x="270" y="252" width="112" height="46" rx="3" fill="#fffdf8" opacity=".82"/>
+      <text x="326" y="271" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="11" font-weight="800" fill="#7c5a33" letter-spacing="1.2">BWP GRADE</text>
+      <text x="326" y="288" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#9a7a52">BWP · 19 mm</text>
+    </g>
+  </g>
+  <g opacity=".45" fill="#fff"><circle cx="512" cy="112" r="4"/><circle cx="536" cy="132" r="2.5"/></g>
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#865f34">BWP · 19 mm</text>
+  </g>
+</svg>

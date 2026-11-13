@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="OPC 43 material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f7ecda"/><stop offset="1" stop-color="#e2cba4"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient><linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fdf8ec"/>
+    <stop offset="1" stop-color="#e6d5b8"/>
+  </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g filter="url(#soft)">
+    
+    <g transform="translate(238 94) rotate(-7)" opacity="0.88">
+      <rect width="194" height="102" rx="11" fill="url(#paper)" stroke="#c7b18a"/>
+      <path d="M10 15H184" stroke="#c7b18a" stroke-width="2"/>
+      <path d="M12 20H182" stroke="#fff" stroke-opacity=".55"/>
+      <path d="M0 31H194" stroke="#d6c5a5"/>
+      <path d="M7 93 Q 97 83 187 93" fill="none" stroke="#cbb693" stroke-opacity=".6"/>
+      <rect x="18" y="33.660000000000004" width="158" height="30.599999999999998" rx="5" fill="#0b7a5d"/>
+      <text x="97" y="47.94" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="#fff" letter-spacing=".4">Ambuja</text>
+      <text x="97" y="59.16" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#fff" opacity=".92" letter-spacing="1.6">OPC 43</text>
+      <text x="97" y="80.58" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#8d7752" letter-spacing="1.2">50 kg bag</text>
+      <circle cx="168" cy="80" r="4" fill="#0b7a5d" opacity=".55"/>
+    </g>
+    
+    <g transform="translate(126 130) rotate(5)" opacity="0.93">
+      <rect width="198" height="106" rx="11" fill="url(#paper)" stroke="#c7b18a"/>
+      <path d="M10 15H188" stroke="#c7b18a" stroke-width="2"/>
+      <path d="M12 20H186" stroke="#fff" stroke-opacity=".55"/>
+      <path d="M0 31H198" stroke="#d6c5a5"/>
+      <path d="M7 97 Q 99 87 191 97" fill="none" stroke="#cbb693" stroke-opacity=".6"/>
+      <rect x="18" y="34.980000000000004" width="162" height="31.799999999999997" rx="5" fill="#0b7a5d"/>
+      <text x="99" y="49.82" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="#fff" letter-spacing=".4">Ambuja</text>
+      <text x="99" y="61.48" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#fff" opacity=".92" letter-spacing="1.6">OPC 43</text>
+      <text x="99" y="83.74000000000001" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#8d7752" letter-spacing="1.2">50 kg bag</text>
+      <circle cx="172" cy="84" r="4" fill="#0b7a5d" opacity=".55"/>
+    </g>
+    
+    <g transform="translate(196 176) rotate(-2)" opacity="1">
+      <rect width="228" height="120" rx="11" fill="url(#paper)" stroke="#c7b18a"/>
+      <path d="M10 15H218" stroke="#c7b18a" stroke-width="2"/>
+      <path d="M12 20H216" stroke="#fff" stroke-opacity=".55"/>
+      <path d="M0 31H228" stroke="#d6c5a5"/>
+      <path d="M7 111 Q 114 101 221 111" fill="none" stroke="#cbb693" stroke-opacity=".6"/>
+      <rect x="18" y="39.6" width="192" height="36" rx="5" fill="#0b7a5d"/>
+      <text x="114" y="56.4" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="#fff" letter-spacing=".4">Ambuja</text>
+      <text x="114" y="69.6" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#fff" opacity=".92" letter-spacing="1.6">OPC 43</text>
+      <text x="114" y="94.80000000000001" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#8d7752" letter-spacing="1.2">50 kg bag</text>
+      <circle cx="202" cy="98" r="4" fill="#0b7a5d" opacity=".55"/>
+    </g>
+  </g>
+  <g opacity=".9">
+    <path d="M522 92l8 16 16 8-16 8-8 16-8-16-16-8 16-8z" fill="#fff" opacity=".55"/>
+  </g>
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#8a6a3c">OPC 43</text>
+  </g>
+</svg>

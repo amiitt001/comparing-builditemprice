@@ -258,7 +258,7 @@ export default function SupplierProfile() {
                     <tr key={l.listingId}>
                       <td>
                         <div className="pt-material">
-                          <MaterialArt accent={l.accent} className="art--thumb-sm" />
+                          <MaterialArt accent={l.accent} slug={l.slug} className="art--thumb-sm" label={l.name} />
                           <div>
                             <Link to={`/materials/${l.slug}?city=${encodeURIComponent(supplier.city)}`}>
                               {l.name}

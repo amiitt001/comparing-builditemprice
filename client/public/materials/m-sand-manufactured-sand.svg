@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="M-SAND · ZONE II material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#faf0d5"/><stop offset="1" stop-color="#e9d5a0"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient><linearGradient id="pileShade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#6e5b37" stop-opacity=".22"/>
+  </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g filter="url(#soft)">
+    <path d="M112 318 C 138 258 210 214 316 218 C 424 214 502 264 530 318 Z" fill="#c6b083"/>
+    <path d="M112 318 C 138 258 210 214 316 218 C 424 214 502 264 530 318 Z" fill="url(#pileShade)" opacity=".55"/>
+    <g><circle cx="305.6" cy="316.6" r="2.2" fill="#cdb98f" opacity=".8"/><circle cx="341.2" cy="278.2" r="1.3" fill="#bda77b" opacity=".8"/><circle cx="479.9" cy="221.3" r="1.1" fill="#dccdaa" opacity=".8"/><circle cx="249.0" cy="232.8" r="1.9" fill="#cdb98f" opacity=".8"/><circle cx="177.1" cy="251.8" r="1.3" fill="#bda77b" opacity=".8"/><circle cx="362.4" cy="228.2" r="1.9" fill="#dccdaa" opacity=".8"/><circle cx="366.8" cy="284.5" r="2.1" fill="#cdb98f" opacity=".8"/><circle cx="351.1" cy="310.9" r="1.1" fill="#bda77b" opacity=".8"/><circle cx="275.5" cy="210.8" r="2.7" fill="#dccdaa" opacity=".8"/><circle cx="306.1" cy="211.2" r="1.6" fill="#cdb98f" opacity=".8"/><circle cx="291.8" cy="291.5" r="3.0" fill="#bda77b" opacity=".8"/><circle cx="477.9" cy="287.9" r="2.4" fill="#dccdaa" opacity=".8"/><circle cx="255.0" cy="290.0" r="1.3" fill="#cdb98f" opacity=".8"/><circle cx="255.1" cy="298.9" r="2.4" fill="#bda77b" opacity=".8"/><circle cx="194.3" cy="258.5" r="2.0" fill="#dccdaa" opacity=".8"/><circle cx="306.4" cy="311.6" r="1.3" fill="#cdb98f" opacity=".8"/><circle cx="513.7" cy="304.4" r="1.1" fill="#bda77b" opacity=".8"/><circle cx="285.8" cy="259.2" r="2.1" fill="#dccdaa" opacity=".8"/><circle cx="490.0" cy="280.8" r="1.5" fill="#cdb98f" opacity=".8"/><circle cx="285.7" cy="257.9" r="2.7" fill="#bda77b" opacity=".8"/><circle cx="294.3" cy="297.0" r="1.4" fill="#dccdaa" opacity=".8"/><circle cx="222.3" cy="214.2" r="1.0" fill="#cdb98f" opacity=".8"/><circle cx="221.9" cy="263.8" r="2.4" fill="#bda77b" opacity=".8"/><circle cx="487.2" cy="285.2" r="2.1" fill="#dccdaa" opacity=".8"/><circle cx="392.5" cy="232.1" r="1.0" fill="#cdb98f" opacity=".8"/><circle cx="216.8" cy="295.8" r="3.4" fill="#bda77b" opacity=".8"/><circle cx="137.4" cy="300.7" r="2.7" fill="#dccdaa" opacity=".8"/><circle cx="324.0" cy="242.5" r="3.0" fill="#cdb98f" opacity=".8"/><circle cx="194.1" cy="239.2" r="3.0" fill="#bda77b" opacity=".8"/><circle cx="457.0" cy="243.9" r="2.2" fill="#dccdaa" opacity=".8"/><circle cx="132.9" cy="250.7" r="2.9" fill="#cdb98f" opacity=".8"/><circle cx="359.7" cy="303.4" r="1.4" fill="#bda77b" opacity=".8"/><circle cx="465.1" cy="234.5" r="1.3" fill="#dccdaa" opacity=".8"/><circle cx="323.5" cy="231.2" r="1.3" fill="#cdb98f" opacity=".8"/><circle cx="179.7" cy="237.3" r="2.7" fill="#bda77b" opacity=".8"/><circle cx="287.8" cy="243.9" r="1.9" fill="#dccdaa" opacity=".8"/><circle cx="182.4" cy="311.9" r="2.6" fill="#cdb98f" opacity=".8"/><circle cx="239.1" cy="221.8" r="3.4" fill="#bda77b" opacity=".8"/><circle cx="342.6" cy="286.7" r="1.5" fill="#dccdaa" opacity=".8"/><circle cx="329.0" cy="248.4" r="2.2" fill="#cdb98f" opacity=".8"/><circle cx="255.4" cy="298.9" r="1.6" fill="#bda77b" opacity=".8"/><circle cx="202.4" cy="239.4" r="2.7" fill="#dccdaa" opacity=".8"/><circle cx="445.1" cy="275.7" r="3.3" fill="#cdb98f" opacity=".8"/><circle cx="505.5" cy="307.5" r="3.1" fill="#bda77b" opacity=".8"/><circle cx="416.1" cy="241.6" r="1.1" fill="#dccdaa" opacity=".8"/><circle cx="388.6" cy="269.9" r="1.9" fill="#cdb98f" opacity=".8"/><circle cx="385.4" cy="275.1" r="3.3" fill="#bda77b" opacity=".8"/><circle cx="442.9" cy="241.7" r="2.6" fill="#dccdaa" opacity=".8"/><circle cx="311.0" cy="259.1" r="2.0" fill="#cdb98f" opacity=".8"/><circle cx="329.5" cy="257.7" r="2.3" fill="#bda77b" opacity=".8"/><circle cx="365.3" cy="243.6" r="2.4" fill="#dccdaa" opacity=".8"/><circle cx="447.2" cy="252.7" r="2.9" fill="#cdb98f" opacity=".8"/><circle cx="504.2" cy="291.4" r="1.1" fill="#bda77b" opacity=".8"/><circle cx="275.6" cy="292.9" r="1.7" fill="#dccdaa" opacity=".8"/><circle cx="360.7" cy="292.9" r="1.0" fill="#cdb98f" opacity=".8"/><circle cx="190.8" cy="317.5" r="3.3" fill="#bda77b" opacity=".8"/><circle cx="127.8" cy="310.6" r="3.1" fill="#dccdaa" opacity=".8"/><circle cx="215.6" cy="235.2" r="1.4" fill="#cdb98f" opacity=".8"/><circle cx="441.7" cy="292.8" r="1.5" fill="#bda77b" opacity=".8"/><circle cx="150.3" cy="246.8" r="1.4" fill="#dccdaa" opacity=".8"/><circle cx="514.0" cy="219.7" r="2.8" fill="#cdb98f" opacity=".8"/><circle cx="379.7" cy="242.9" r="2.4" fill="#bda77b" opacity=".8"/><circle cx="349.5" cy="295.4" r="1.1" fill="#dccdaa" opacity=".8"/><circle cx="214.4" cy="216.8" r="2.4" fill="#cdb98f" opacity=".8"/><circle cx="484.5" cy="237.7" r="3.3" fill="#bda77b" opacity=".8"/><circle cx="319.8" cy="256.6" r="3.2" fill="#dccdaa" opacity=".8"/><circle cx="354.8" cy="261.5" r="2.8" fill="#cdb98f" opacity=".8"/><circle cx="365.2" cy="287.1" r="1.1" fill="#bda77b" opacity=".8"/><circle cx="201.1" cy="283.8" r="2.2" fill="#dccdaa" opacity=".8"/><circle cx="162.1" cy="243.0" r="2.0" fill="#cdb98f" opacity=".8"/><circle cx="326.5" cy="294.3" r="1.3" fill="#bda77b" opacity=".8"/><circle cx="272.0" cy="255.9" r="1.0" fill="#dccdaa" opacity=".8"/><circle cx="174.7" cy="279.4" r="3.3" fill="#cdb98f" opacity=".8"/><circle cx="479.8" cy="271.0" r="1.7" fill="#bda77b" opacity=".8"/><circle cx="193.9" cy="300.6" r="3.0" fill="#dccdaa" opacity=".8"/><circle cx="129.2" cy="317.3" r="2.5" fill="#cdb98f" opacity=".8"/><circle cx="317.0" cy="221.9" r="1.2" fill="#bda77b" opacity=".8"/><circle cx="275.8" cy="235.1" r="3.3" fill="#dccdaa" opacity=".8"/><circle cx="426.6" cy="314.4" r="3.2" fill="#cdb98f" opacity=".8"/><circle cx="471.6" cy="234.9" r="2.9" fill="#bda77b" opacity=".8"/><circle cx="339.6" cy="223.4" r="2.8" fill="#dccdaa" opacity=".8"/><circle cx="302.2" cy="255.0" r="1.3" fill="#cdb98f" opacity=".8"/><circle cx="123.4" cy="283.7" r="1.5" fill="#bda77b" opacity=".8"/><circle cx="394.9" cy="251.1" r="3.2" fill="#dccdaa" opacity=".8"/><circle cx="348.4" cy="290.4" r="2.0" fill="#cdb98f" opacity=".8"/><circle cx="420.3" cy="249.5" r="3.0" fill="#bda77b" opacity=".8"/></g>
+    <path d="M150 300 C 220 274 262 262 316 260" stroke="#fff" stroke-opacity=".28" stroke-width="3" fill="none"/>
+  </g>
+  <g transform="translate(446 258)">
+    <polygon points="0,18 44,0 122,0 78,18" fill="#d2b072"/>
+    <polygon points="0,18 78,18 78,72 0,72" fill="#a98246"/>
+    <polygon points="78,18 122,0 122,54 78,72" fill="#8d6a37"/>
+    <text x="39" y="51" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="10" font-weight="800" fill="#f6e8c9">1 BRASS</text>
+  </g>
+  
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#9c8236">M-SAND · ZONE II</text>
+  </g>
+</svg>

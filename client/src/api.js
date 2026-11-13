@@ -66,6 +66,9 @@ export async function api(path, { method = 'GET', body, auth = true, signal } = 
     throw new ApiError(message, res.status, payload?.error?.details);
   }
 
+  // Paginated endpoints return { data, meta }. Keep that envelope so list pages
+  // can render pagination; simple endpoints are unwrapped to their data payload.
+  if (payload && payload.meta) return payload;
   return payload?.data ?? payload;
 }
 

@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="CLASS 1 material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f8e2d8"/><stop offset="1" stop-color="#e2ae98"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g filter="url(#soft)"><g transform="translate(166 272)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 15 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(244 272)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 15 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(322 272)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 15 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(400 272)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 15 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(478 272)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 15 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(128 228)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 14 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(206 228)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 14 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(284 228)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 14 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(362 228)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 14 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(440 228)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 14 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(166 184)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 13 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(244 184)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 13 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(322 184)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 13 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(400 184)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 13 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(478 184)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 13 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(128 140)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 12 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(206 140)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 12 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(284 140)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 12 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(362 140)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 12 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g><g transform="translate(440 140)">
+    <polygon points="0,0 72,0 82,-8 10,-8" fill="#cf6a4e"/>
+    <polygon points="72,0 82,-8 82,30 72,38" fill="#8f3f2e"/>
+    <rect width="72" height="38" rx="2" fill="#b5533c"/>
+    <path d="M10 12 h18 M44 26 h14" stroke="#8f3f2e" stroke-width="1.4" opacity=".28"/>
+  </g></g>
+      <g opacity=".35">
+        <rect x="116" y="318" width="388" height="10" rx="4" fill="#8a6a44"/>
+        <rect x="140" y="328" width="22" height="14" rx="3" fill="#755834"/>
+        <rect x="452" y="328" width="22" height="14" rx="3" fill="#755834"/>
+      </g>
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#a34c36">CLASS 1</text>
+  </g>
+</svg>

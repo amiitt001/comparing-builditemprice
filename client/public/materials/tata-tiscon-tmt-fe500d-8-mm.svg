@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="Fe500D · 8 mm material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#eef1f5"/><stop offset="1" stop-color="#c1cad6"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g transform="rotate(-24 320 208)" filter="url(#soft)">
+    
+    <g transform="translate(0 140)">
+      <rect x="110" y="0" width="430" height="17" rx="8.5" fill="url(#metal)" stroke="#7f8b98" stroke-width="1.2"/>
+      <rect x="122" y="2.72" width="404" height="3.4000000000000004" rx="2" fill="#fff" opacity=".5"/>
+      <path d="M126 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M153 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M180 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M207 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M234 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M261 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M288 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M315 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M342 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M369 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M396 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M423 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M450 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M477 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M504 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/>
+      <ellipse cx="540" cy="8.5" rx="9.350000000000001" ry="8.5" fill="#d7dde3" stroke="#7f8b98"/>
+      <ellipse cx="540" cy="8.5" rx="3.74" ry="5.44" fill="#6c7885"/>
+    </g>
+    <g transform="translate(0 168)">
+      <rect x="110" y="0" width="430" height="17" rx="8.5" fill="url(#metal)" stroke="#7f8b98" stroke-width="1.2"/>
+      <rect x="122" y="2.72" width="404" height="3.4000000000000004" rx="2" fill="#fff" opacity=".5"/>
+      <path d="M126 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M153 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M180 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M207 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M234 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M261 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M288 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M315 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M342 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M369 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M396 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M423 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M450 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M477 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M504 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/>
+      <ellipse cx="540" cy="8.5" rx="9.350000000000001" ry="8.5" fill="#d7dde3" stroke="#7f8b98"/>
+      <ellipse cx="540" cy="8.5" rx="3.74" ry="5.44" fill="#6c7885"/>
+    </g>
+    <g transform="translate(0 196)">
+      <rect x="110" y="0" width="430" height="17" rx="8.5" fill="url(#metal)" stroke="#7f8b98" stroke-width="1.2"/>
+      <rect x="122" y="2.72" width="404" height="3.4000000000000004" rx="2" fill="#fff" opacity=".5"/>
+      <path d="M126 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M153 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M180 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M207 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M234 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M261 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M288 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M315 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M342 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M369 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M396 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M423 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M450 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M477 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M504 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/>
+      <ellipse cx="540" cy="8.5" rx="9.350000000000001" ry="8.5" fill="#d7dde3" stroke="#7f8b98"/>
+      <ellipse cx="540" cy="8.5" rx="3.74" ry="5.44" fill="#6c7885"/>
+    </g>
+    <g transform="translate(0 224)">
+      <rect x="110" y="0" width="430" height="17" rx="8.5" fill="url(#metal)" stroke="#7f8b98" stroke-width="1.2"/>
+      <rect x="122" y="2.72" width="404" height="3.4000000000000004" rx="2" fill="#fff" opacity=".5"/>
+      <path d="M126 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M153 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M180 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M207 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M234 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M261 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M288 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M315 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M342 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M369 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M396 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M423 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M450 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M477 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M504 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/>
+      <ellipse cx="540" cy="8.5" rx="9.350000000000001" ry="8.5" fill="#d7dde3" stroke="#7f8b98"/>
+      <ellipse cx="540" cy="8.5" rx="3.74" ry="5.44" fill="#6c7885"/>
+    </g>
+    <g transform="translate(0 252)">
+      <rect x="110" y="0" width="430" height="17" rx="8.5" fill="url(#metal)" stroke="#7f8b98" stroke-width="1.2"/>
+      <rect x="122" y="2.72" width="404" height="3.4000000000000004" rx="2" fill="#fff" opacity=".5"/>
+      <path d="M126 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M153 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M180 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M207 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M234 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M261 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M288 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M315 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M342 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M369 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M396 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M423 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M450 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M477 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/><path d="M504 1 l12 15" stroke="#7b8794" stroke-width="1.4" opacity=".55"/>
+      <ellipse cx="540" cy="8.5" rx="9.350000000000001" ry="8.5" fill="#d7dde3" stroke="#7f8b98"/>
+      <ellipse cx="540" cy="8.5" rx="3.74" ry="5.44" fill="#6c7885"/>
+    </g>
+    <rect x="206" y="130" width="15" height="166" rx="3" fill="#404852"/>
+    <rect x="398" y="130" width="15" height="166" rx="3" fill="#404852"/>
+    <path d="M214 132V294" stroke="#aeb7c1" stroke-width="2" opacity=".7"/>
+    <path d="M406 132V294" stroke="#aeb7c1" stroke-width="2" opacity=".7"/>
+  </g>
+  <g transform="translate(388 78) rotate(5)">
+    <path d="M0 0h158a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H0z" fill="#fffdf8" stroke="#dfd3bd"/>
+    <circle cx="12" cy="12" r="3" fill="#9aa4af"/>
+    <path d="M0 22h166" stroke="#eadfcd"/>
+    <text x="16" y="19" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#4a5a6a" letter-spacing=".8">TATA TISCON</text>
+    <text x="16" y="40" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#5d646c">Fe500D · 8 mm</text>
+  </g>
+  <path d="M472 132 Q 506 154 526 184" stroke="#b9a98c" stroke-width="2" fill="none" stroke-dasharray="3 4"/>
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#4a5a6a">Fe500D · 8 mm</text>
+  </g>
+</svg>

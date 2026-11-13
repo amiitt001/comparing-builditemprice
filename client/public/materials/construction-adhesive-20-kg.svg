@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="20 kg material image">
+  <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fbe6e2"/><stop offset="1" stop-color="#eebdb4"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".76" cy=".1" r=".72">
+    <stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+    <path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".32"/>
+  </pattern>
+  <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+    <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#43341f" flood-opacity=".2"/>
+  </filter>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".36" stop-color="#cdd4dc"/>
+    <stop offset=".56" stop-color="#a8b2bd"/><stop offset="1" stop-color="#e5e9ed"/>
+  </linearGradient><linearGradient id="sack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdf8ec"/><stop offset="1" stop-color="#e4d4b8"/>
+    </linearGradient></defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <circle cx="72" cy="326" r="116" fill="#fff" opacity=".16"/>
+  <ellipse cx="324" cy="344" rx="224" ry="24" fill="#3d2f1c" opacity=".12"/>
+  <g filter="url(#soft)">
+      <g transform="rotate(-4 300 210)">
+        <rect x="180" y="104" width="242" height="196" rx="12" fill="url(#sack)" stroke="#c7b18a"/>
+        <path d="M194 118 H408" stroke="#c7b18a" stroke-width="2"/>
+        <path d="M196 124 H406" stroke="#fff" stroke-opacity=".6"/>
+        <rect x="202" y="160" width="198" height="66" rx="6" fill="#c96a3b"/>
+        <text x="301" y="188" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#fff">TILE ADHESIVE</text>
+        <text x="301" y="209" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#fff" opacity=".9" letter-spacing="1.2">20 kg bag</text>
+        <text x="301" y="252" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#8d7752" letter-spacing="1.4">C2TE · INTERIOR / EXTERIOR</text>
+      </g>
+      <g transform="translate(388 278) rotate(-8)">
+    <rect x="0" y="0" width="128" height="52" rx="5" fill="#cfd5da" stroke="#8e979f"/>
+    <path d="M0 52 l10 12 h10 l-4-12 h10 l10 12 h10 l-4-12 h10 l10 12 h10 l-4-12 h10 l10 12 h10 l-4-12 h10 l10 12 h10 l-4-12 h10" fill="#cfd5da" stroke="#8e979f"/>
+    <rect x="-42" y="14" width="48" height="22" rx="10" fill="#8a5a34"/>
+    <rect x="-34" y="18" width="34" height="14" rx="6" fill="#a97445"/>
+  </g>
+    </g>
+  <g transform="translate(444 336)">
+    <rect width="168" height="32" rx="16" fill="#fffdf8" opacity=".86"/>
+    <text x="84" y="21" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing=".5" fill="#a34c46">20 kg</text>
+  </g>
+</svg>
