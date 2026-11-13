@@ -1,0 +1,41 @@
+# Render blueprint for BuildPrice.
+#
+# One web service serves both the Express API and the built React SPA, backed by
+# a managed PostgreSQL database. Import this file at:
+#   https://dashboard.render.com/blueprints
+#
+# Adjust `branch` if your default branch is not `main`. After the first deploy,
+# replace CLIENT_ORIGIN "*" with the live URL for a stricter CORS policy.
+
+services:
+  - type: web
+    name: buildprice
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_ORIGIN
+        value: "*"
+      - key: AUTO_SEED
+        value: "true"
+      - key: DATABASE_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: buildprice-db
+          property: connectionString
+
+databases:
+  - name: buildprice-db
+    plan: free
+    databaseName: buildprice
+    user: buildprice

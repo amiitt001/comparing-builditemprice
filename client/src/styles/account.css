@@ -1,0 +1,321 @@
+/* =========================================================
+   Account settings
+   ========================================================= */
+.account-page {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(221, 138, 44, 0.08), transparent 60%),
+    var(--paper);
+}
+
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+  align-items: start;
+  margin-top: clamp(1.75rem, 3vw, 2.75rem);
+}
+
+.account-side {
+  display: grid;
+  gap: 1rem;
+  position: sticky;
+  top: calc(var(--head-h) + 1.5rem);
+}
+
+.account-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(1.5rem, 2.4vw, 2rem) 1.5rem;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.account-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: linear-gradient(90deg, var(--amber), #e9b872 45%, transparent);
+}
+
+.account-card .avatar {
+  margin: 0 auto 1rem;
+  box-shadow: 0 10px 24px -14px rgba(20, 23, 29, 0.6);
+}
+
+.account-card h2 {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin: 0 0 0.3rem;
+}
+
+.account-card > p {
+  color: var(--muted);
+  font-size: 0.86rem;
+  margin: 0 0 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.account-card .badge {
+  margin-bottom: 1.25rem;
+}
+
+.account-card__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 0.9rem 0;
+  margin-bottom: 0.9rem;
+}
+
+.account-card__stats > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.account-card__stats > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.account-card__stats strong {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.account-card__stats span {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.account-card__meta {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.account-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--green);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.account-card__status svg {
+  flex: none;
+}
+
+/* Side cards reused from compare.css keep their tone; tune spacing here */
+.account-side .side-card {
+  padding: 1.25rem 1.3rem;
+}
+
+.account-side .side-card h3 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  margin: 0.45rem 0 0.4rem;
+}
+
+.account-side .side-card p {
+  font-size: 0.83rem;
+  line-height: 1.6;
+  margin: 0 0 0.85rem;
+  color: var(--muted);
+}
+
+.account-side .side-card .btn {
+  margin-top: auto;
+}
+
+/* Main column */
+.account-main {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.account-main .panel {
+  padding: clamp(1.35rem, 2.6vw, 2rem);
+}
+
+.account-main .panel__head {
+  margin-bottom: 1.25rem;
+  align-items: flex-start;
+}
+
+.account-main .panel__head h2 {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.25rem;
+}
+
+.account-main .panel__head p {
+  font-size: 0.86rem;
+}
+
+.account-main .panel__head > svg {
+  color: var(--muted-2);
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.account-main .form-stack {
+  gap: 1.05rem;
+}
+
+.account-main .form-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 1.1rem;
+  margin-top: 0.15rem;
+}
+
+.account-main input:disabled,
+.account-main input[readonly] {
+  background: var(--paper-3);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.account-help {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  background:
+    linear-gradient(120deg, var(--amber-soft), var(--card) 65%);
+  border-color: #efdcc0;
+}
+
+.account-help > svg {
+  flex: none;
+  color: var(--amber-deep);
+  margin-top: 0.15rem;
+}
+
+.account-help h3 {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 0.3rem;
+}
+
+.account-help p {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+.account-help a {
+  color: var(--amber-deep);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* =========================================================
+   404
+   ========================================================= */
+.notfound {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - var(--head-h));
+  padding: clamp(3rem, 8vw, 6rem) 0;
+  background:
+    linear-gradient(to right, rgba(20, 23, 29, 0.045) 1px, transparent 1px) 0 0 / 84px 84px,
+    linear-gradient(to bottom, rgba(20, 23, 29, 0.045) 1px, transparent 1px) 0 0 / 84px 84px,
+    radial-gradient(900px 460px at 50% 0%, rgba(221, 138, 44, 0.14), transparent 70%),
+    var(--paper);
+}
+
+.notfound__inner {
+  text-align: center;
+  max-width: 640px;
+  padding: 0 1.25rem;
+}
+
+.notfound__inner .eyebrow {
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.notfound__inner h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 6vw, 4.4rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  margin: 0 0 1rem;
+}
+
+.notfound__inner h1 em {
+  font-style: italic;
+  color: var(--amber-deep);
+}
+
+.notfound__inner > p:not(.eyebrow) {
+  color: var(--muted);
+  font-size: clamp(0.95rem, 1.6vw, 1.05rem);
+  line-height: 1.7;
+  max-width: 46ch;
+  margin: 0 auto 1.75rem;
+}
+
+.notfound__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+  margin-bottom: 2rem;
+}
+
+.notfound__note {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.1rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.7);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.notfound__note > svg {
+  color: var(--green);
+  flex: none;
+}
+
+.notfound__note .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.notfound__note .text-link:hover {
+  color: var(--amber-deep);
+}

@@ -1,0 +1,330 @@
+/* ---------------------------------------------------------------
+   Contractor dashboard
+   --------------------------------------------------------------- */
+
+.dashboard > .container {
+  padding-top: 2.8rem;
+}
+
+.dash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.8rem;
+}
+
+.dash-head h1 {
+  font-size: clamp(2rem, 3.4vw, 2.7rem);
+}
+
+.dash-head__sub {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.dash-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  align-items: start;
+  gap: 1.1rem;
+  margin-bottom: 1.1rem;
+}
+
+.dash-grid--reverse {
+  grid-template-columns: 0.88fr 1.12fr;
+}
+
+.dash-head + .stat-grid {
+  margin-bottom: 1.1rem;
+}
+
+/* --- Saved suppliers ----------------------------------------- */
+
+.saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.saved-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 0.5rem;
+  border-radius: 10px;
+  transition: background 0.14s ease;
+}
+
+.saved-row:hover {
+  background: var(--paper-3);
+}
+
+.saved-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.saved-row__body strong {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.saved-row__body span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.saved-row__body svg {
+  color: var(--amber-deep);
+}
+
+.saved-row__arrow {
+  color: var(--muted-2);
+  flex: none;
+}
+
+/* --- Recent inquiries ---------------------------------------- */
+
+.inquiry-mini {
+  display: flex;
+  flex-direction: column;
+}
+
+.inquiry-mini li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.68rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.inquiry-mini li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.inquiry-mini li:first-child {
+  padding-top: 0;
+}
+
+.inquiry-mini__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.inquiry-mini__top a,
+.inquiry-mini__top strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.inquiry-mini__top a:hover {
+  color: var(--amber-deep);
+}
+
+.inquiry-mini p {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.inquiry-mini__time {
+  color: var(--muted-2);
+  font-size: 0.66rem;
+}
+
+.inquiry-mini__reply {
+  margin-top: 0.3rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  background: var(--paper-3);
+  color: var(--ink-2) !important;
+  font-size: 0.71rem !important;
+  font-style: italic;
+}
+
+.inquiry-mini > li > .text-link {
+  align-self: flex-start;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+}
+
+/* --- Price spread -------------------------------------------- */
+
+.spread-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.spread-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1.15fr auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.66rem 0.35rem;
+  border-bottom: 1px dashed var(--line);
+  border-radius: 6px;
+  transition: background 0.14s ease;
+}
+
+.spread-row:last-child {
+  border-bottom: 0;
+}
+
+.spread-row:hover {
+  background: var(--paper-2);
+}
+
+.spread-row__name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+  min-width: 0;
+}
+
+.spread-row__name strong {
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spread-row__name span {
+  color: var(--muted-2);
+  font-size: 0.65rem;
+}
+
+.spread-row__prices {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.spread-row__prices > span {
+  color: var(--muted);
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+
+.spread-bar {
+  flex: 1;
+  min-width: 26px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--paper-4);
+  overflow: hidden;
+}
+
+.spread-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--amber), var(--amber-deep));
+}
+
+/* --- Rate movement ------------------------------------------- */
+
+.mover-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mover-row {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.65rem 0.3rem;
+  border-bottom: 1px dashed var(--line);
+  border-radius: 6px;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+
+.mover-row:last-child {
+  border-bottom: 0;
+}
+
+.mover-row:hover {
+  background: var(--paper-2);
+}
+
+.mover-row--button {
+  cursor: pointer;
+}
+
+.mover-row__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.mover-row__name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+  min-width: 0;
+}
+
+.mover-row__name strong {
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mover-row__name span {
+  color: var(--muted-2);
+  font-size: 0.66rem;
+}
+
+/* --- Closing CTA --------------------------------------------- */
+
+.dash-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-top: 1.1rem;
+  padding: 1.7rem 2rem;
+  background: linear-gradient(118deg, #fbeed9, #fff8ec);
+  border: 1px solid #f0d8b4;
+  border-radius: 20px;
+}
+
+.dash-cta h2 {
+  font-size: 1.55rem;
+  margin-bottom: 0.25rem;
+}
+
+.dash-cta p {
+  color: var(--muted);
+  font-size: 0.83rem;
+}
