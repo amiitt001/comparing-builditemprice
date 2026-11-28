@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi, useDebounced } from '../hooks/useApi';
 import { useAppData } from '../context/AppDataContext';
+import { useLocation } from '../context/LocationContext';
 import MaterialCard from '../components/MaterialCard';
 import CitySelect from '../components/CitySelect';
+import LocationBar from '../components/LocationBar';
 import { EmptyState, ErrorState, Pagination, Spinner } from '../components/ui';
 import { formatNumber } from '../lib/format';
+import { nearestCity } from '../lib/geo';
 import { CloseIcon, FilterIcon, SearchIcon } from '../components/Icons';
 
 const SORTS = [
@@ -19,7 +22,9 @@ const SORTS = [
 
 export default function Materials() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const { categories, cities, city, setCity, stats } = useAppData();
+  const { coords } = useLocation();
 
   const search = params.get('search') || '';
   const category = params.get('category') || '';
@@ -69,6 +74,18 @@ export default function Materials() {
     setParams(next, { replace: true });
   };
 
+  // A detected location is mapped to the closest city we price in, so the list
+  // shows local rates. The coordinates stay in memory; only the city is stored.
+  useEffect(() => {
+    if (!coords) return;
+    const nearest = nearestCity(cities, coords);
+    if (nearest && nearest.city !== (urlCity || city)) {
+      setCity(nearest.city);
+      update({ city: nearest.city });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coords?.lat, coords?.lng, cities]);
+
   useEffect(() => {
     if (debouncedTerm === search) return;
     update({ search: debouncedTerm });
@@ -96,6 +113,10 @@ export default function Materials() {
 
   const clearAll = () => {
     setParams(new URLSearchParams(), { replace: true });
+    // The city also lives in the shared app state (header selector and the
+    // sidebar filter both write it), so clearing only the URL would leave the
+    // list filtered. Reset both sources of truth.
+    setCity('');
     setTerm('');
     setPriceDraft({ min: '', max: '' });
   };
@@ -266,6 +287,12 @@ export default function Materials() {
         </aside>
 
         <div className="listing__main">
+          <LocationBar
+            heading="Show prices near you"
+            hint="Detect your location and we'll switch to rates from the closest city."
+            onPincode={(pin) => navigate(`/suppliers?pincode=${encodeURIComponent(pin)}`)}
+          />
+
           <div className="listing__bar">
             <button
               type="button"

@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { asyncHandler, badRequest, notFound } from '../lib/errors.js';
+import { asyncHandler, badRequest, conflict, notFound } from '../lib/errors.js';
 import { requireRole } from '../lib/auth.js';
-import { validateBody } from '../lib/validate.js';
+import { parse, validateBody } from '../lib/validate.js';
 import { round1 } from '../lib/geo.js';
 
 const router = Router();
@@ -176,13 +176,14 @@ const usersQuery = z.object({
   role: z.enum(['contractor', 'supplier', 'admin']).optional(),
   status: z.enum(['active', 'suspended']).optional(),
   search: z.string().trim().max(80).optional().default(''),
+  page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(200).optional().default(50),
 });
 
 router.get(
   '/users',
   asyncHandler(async (req, res) => {
-    const q = usersQuery.parse(req.query);
+    const q = parse(usersQuery, req.query);
     const params = [];
     const conditions = ['1 = 1'];
 
@@ -199,7 +200,17 @@ router.get(
       conditions.push(`(u.name ILIKE $${params.length} OR u.email ILIKE $${params.length} OR u.company_name ILIKE $${params.length})`);
     }
 
-    params.push(q.limit);
+    const where = conditions.join(' AND ');
+
+    const total = await db.scalar(
+      `SELECT count(*)::int AS c FROM users u WHERE ${where}`,
+      params,
+    );
+
+    const offset = (q.page - 1) * q.limit;
+    const pageParams = [...params, q.limit, offset];
+    const limitIdx = pageParams.length - 1;
+    const offsetIdx = pageParams.length;
 
     const rows = await db.many(
       `SELECT u.id, u.name, u.email, u.role, u.phone, u.city, u.company_name, u.status, u.created_at,
@@ -207,10 +218,10 @@ router.get(
               (SELECT count(*)::int FROM inquiries i WHERE i.user_id = u.id) AS inquiries_sent
        FROM users u
        LEFT JOIN suppliers s ON s.user_id = u.id
-       WHERE ${conditions.join(' AND ')}
+       WHERE ${where}
        ORDER BY u.created_at DESC
-       LIMIT $${params.length}`,
-      params,
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      pageParams,
     );
 
     res.json({
@@ -228,6 +239,12 @@ router.get(
         supplierVerified: u.supplier_verified,
         inquiriesSent: u.inquiries_sent,
       })),
+      meta: {
+        total,
+        page: q.page,
+        limit: q.limit,
+        pages: Math.max(1, Math.ceil(total / q.limit)),
+      },
     });
   }),
 );
@@ -239,12 +256,257 @@ router.patch(
     const id = Number(req.params.id);
     if (id === req.auth.userId) throw badRequest('You cannot change the status of your own account');
 
+    if (req.body.status === 'suspended') {
+      const target = await db.one('SELECT id, role, status FROM users WHERE id = $1', [id]);
+      if (!target) throw notFound('User not found');
+      // Never let the marketplace lock itself out of administration.
+      if (target.role === 'admin' && target.status === 'active') {
+        const activeAdmins = await db.scalar(
+          "SELECT count(*)::int AS c FROM users WHERE role = 'admin' AND status = 'active'",
+        );
+        if (activeAdmins <= 1) {
+          throw badRequest('At least one active admin is required. Promote another admin first.');
+        }
+      }
+    }
+
     const user = await db.one(
       'UPDATE users SET status = $1 WHERE id = $2 RETURNING id, name, status',
       [req.body.status, id],
     );
     if (!user) throw notFound('User not found');
     res.json({ data: { user } });
+  }),
+);
+
+// ----------------------------------------------------------- materials (admin)
+// Admin-only catalogue management. Materials are the shared spine of the
+// marketplace (listings and price history hang off them), so creation and
+// updates validate input and keep the slug unique, while deletion refuses to
+// silently cascade a whole supplier catalogue unless explicitly forced.
+
+const slugify = (s) =>
+  String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/** Coerce :id to a positive integer or 404, so bad URLs never reach SQL. */
+function materialId(req) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw notFound('Material not found');
+  return id;
+}
+
+const materialFields = z.object({
+  name: z.string().trim().min(2, 'Enter a material name').max(120),
+  category: z.string().trim().min(2, 'Choose a category').max(80),
+  brand: z.string().trim().max(80).optional().or(z.literal('')),
+  unit: z.string().trim().min(1, 'Enter a unit (e.g. bag, tonne)').max(30),
+  unitNote: z.string().trim().max(80).optional().or(z.literal('')),
+  specification: z.string().trim().max(400).optional().or(z.literal('')),
+  description: z.string().trim().max(1200).optional().or(z.literal('')),
+  accent: z.string().trim().max(20).optional().or(z.literal('')),
+  slug: z.string().trim().max(140).optional().or(z.literal('')),
+});
+
+const materialCreateSchema = materialFields;
+const materialUpdateSchema = materialFields.partial();
+
+const materialsQuery = z.object({
+  search: z.string().trim().max(80).optional().default(''),
+  category: z.string().trim().max(80).optional().default(''),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(20),
+});
+
+function serializeMaterial(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    category: row.category,
+    brand: row.brand,
+    unit: row.unit,
+    unitNote: row.unit_note,
+    specification: row.specification,
+    description: row.description,
+    accent: row.accent,
+    createdAt: row.created_at,
+    ...(row.listings !== undefined ? { listings: row.listings } : {}),
+  };
+}
+
+/** Build a slug that is unique across materials, suffixing -2, -3, … if needed. */
+async function uniqueMaterialSlug(base, excludeId = null) {
+  const root = slugify(base) || `material-${Date.now()}`;
+  let candidate = root;
+  for (let n = 2; n < 500; n += 1) {
+    const row = await db.one(
+      excludeId
+        ? 'SELECT id FROM materials WHERE slug = $1 AND id <> $2'
+        : 'SELECT id FROM materials WHERE slug = $1',
+      excludeId ? [candidate, excludeId] : [candidate],
+    );
+    if (!row) return candidate;
+    candidate = `${root}-${n}`;
+  }
+  return `${root}-${Date.now()}`;
+}
+
+router.get(
+  '/materials',
+  asyncHandler(async (req, res) => {
+    const q = parse(materialsQuery, req.query);
+    const params = [];
+    const conditions = ['1 = 1'];
+
+    if (q.search) {
+      params.push(`%${q.search}%`);
+      conditions.push(
+        `(m.name ILIKE $${params.length} OR m.brand ILIKE $${params.length} OR m.slug ILIKE $${params.length})`,
+      );
+    }
+    if (q.category) {
+      params.push(q.category);
+      conditions.push(`m.category = $${params.length}`);
+    }
+
+    const where = conditions.join(' AND ');
+    const total = await db.scalar(
+      `SELECT count(*)::int AS c FROM materials m WHERE ${where}`,
+      params,
+    );
+
+    const offset = (q.page - 1) * q.limit;
+    const pageParams = [...params, q.limit, offset];
+    const limitIdx = pageParams.length - 1;
+    const offsetIdx = pageParams.length;
+
+    const rows = await db.many(
+      `SELECT m.*, (SELECT count(*)::int FROM listings l WHERE l.material_id = m.id) AS listings
+       FROM materials m
+       WHERE ${where}
+       ORDER BY m.category, m.name
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      pageParams,
+    );
+
+    res.json({
+      data: rows.map(serializeMaterial),
+      meta: {
+        total,
+        page: q.page,
+        limit: q.limit,
+        pages: Math.max(1, Math.ceil(total / q.limit)),
+      },
+    });
+  }),
+);
+
+router.get(
+  '/materials/:id',
+  asyncHandler(async (req, res) => {
+    const material = await db.one(
+      `SELECT m.*, (SELECT count(*)::int FROM listings l WHERE l.material_id = m.id) AS listings
+       FROM materials m WHERE m.id = $1`,
+      [materialId(req)],
+    );
+    if (!material) throw notFound('Material not found');
+    res.json({ data: { material: serializeMaterial(material) } });
+  }),
+);
+
+router.post(
+  '/materials',
+  validateBody(materialCreateSchema),
+  asyncHandler(async (req, res) => {
+    const b = req.body;
+    const slug = await uniqueMaterialSlug(b.slug || b.name);
+
+    const material = await db.one(
+      `INSERT INTO materials (name, slug, category, brand, unit, unit_note, specification, description, accent)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING *`,
+      [
+        b.name,
+        slug,
+        b.category,
+        b.brand || null,
+        b.unit,
+        b.unitNote || null,
+        b.specification || null,
+        b.description || null,
+        b.accent || 'steel',
+      ],
+    );
+
+    res.status(201).json({ data: { material: serializeMaterial(material) } });
+  }),
+);
+
+router.patch(
+  '/materials/:id',
+  validateBody(materialUpdateSchema),
+  asyncHandler(async (req, res) => {
+    const id = materialId(req);
+    const existing = await db.one('SELECT * FROM materials WHERE id = $1', [id]);
+    if (!existing) throw notFound('Material not found');
+    if (Object.keys(req.body).length === 0) throw badRequest('Nothing to update');
+
+    const b = req.body;
+    let slug = existing.slug;
+    if (b.slug && b.slug !== existing.slug) {
+      slug = await uniqueMaterialSlug(b.slug, id);
+    } else if (!b.slug && b.name && b.name !== existing.name) {
+      slug = await uniqueMaterialSlug(b.name, id);
+    }
+
+    const material = await db.one(
+      `UPDATE materials SET name = $1, slug = $2, category = $3, brand = $4, unit = $5,
+         unit_note = $6, specification = $7, description = $8, accent = $9
+       WHERE id = $10 RETURNING *`,
+      [
+        b.name ?? existing.name,
+        slug,
+        b.category ?? existing.category,
+        b.brand !== undefined ? b.brand || null : existing.brand,
+        b.unit ?? existing.unit,
+        b.unitNote !== undefined ? b.unitNote || null : existing.unit_note,
+        b.specification !== undefined ? b.specification || null : existing.specification,
+        b.description !== undefined ? b.description || null : existing.description,
+        b.accent ?? existing.accent,
+        id,
+      ],
+    );
+
+    res.json({ data: { material: serializeMaterial(material) } });
+  }),
+);
+
+router.delete(
+  '/materials/:id',
+  asyncHandler(async (req, res) => {
+    const id = materialId(req);
+    const material = await db.one('SELECT id, name FROM materials WHERE id = $1', [id]);
+    if (!material) throw notFound('Material not found');
+
+    const listings = await db.scalar(
+      'SELECT count(*)::int AS c FROM listings WHERE material_id = $1',
+      [id],
+    );
+    const force = String(req.query.force || '') === 'true';
+
+    // listings (and their price history) cascade on delete, so require an
+    // explicit force flag rather than destroying supplier catalogues by accident.
+    if (listings > 0 && !force) {
+      throw conflict(
+        `This material is used by ${listings} supplier listing(s). Remove or reassign them first, or retry with force=true.`,
+      );
+    }
+
+    await db.query('DELETE FROM materials WHERE id = $1', [id]);
+    res.json({ data: { deleted: true, id, cascadedListings: listings } });
   }),
 );
 
@@ -323,7 +585,10 @@ router.patch(
 router.get(
   '/price-updates',
   asyncHandler(async (req, res) => {
-    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const requested = Number(req.query.limit);
+    const limit = Number.isFinite(requested) && requested > 0
+      ? Math.min(Math.floor(requested), 200)
+      : 50;
     const rows = await db.many(
       `SELECT ph.id, ph.price::float8 AS price, ph.recorded_at AS at,
               m.name AS material_name, m.slug AS material_slug, m.unit,

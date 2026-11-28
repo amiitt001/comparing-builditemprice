@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { db, initDb } from './db/index.js';
 import { seed } from './db/seed.js';
-import { attachUser } from './lib/auth.js';
+import { attachUser, ensureCsrfCookie, csrfProtection } from './lib/auth.js';
 import { notFoundHandler, errorHandler } from './middleware/error.js';
 
 import authRoutes from './routes/auth.js';
+import phoneRoutes from './routes/phone.js';
 import materialRoutes from './routes/materials.js';
 import supplierRoutes from './routes/suppliers.js';
 import supplierPortalRoutes from './routes/supplier.js';
@@ -31,6 +32,20 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+/**
+ * Only origins we explicitly trust may make credentialed requests. The caller's
+ * own origin is reflected back (never `*`, which browsers reject alongside
+ * credentials). Outside production any localhost port is also accepted so the
+ * Vite dev server keeps working if it falls back to another port.
+ */
+function isAllowedOrigin(origin) {
+  if (!origin) return true; // non-browser clients (curl, server-to-server, tests)
+  const allowed = config.clientOrigins;
+  if (allowed.includes('*') || allowed.includes(origin)) return true;
+  if (!config.isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  return false;
+}
+
 app.use(
   helmet({
     contentSecurityPolicy: false, // the API only serves JSON; the SPA sets its own headers
@@ -40,19 +55,30 @@ app.use(
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin) return callback(null, true);
-      const allowed = config.clientOrigins;
-      if (config.env !== 'production' || allowed.includes(origin) || allowed.includes('*')) {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${origin} is not allowed`));
+      return callback(null, isAllowedOrigin(origin));
     },
     credentials: true,
   }),
 );
 app.use(express.json({ limit: '200kb' }));
 app.use(cookieParser());
-app.use(attachUser);
+// Authentication and CSRF only matter for API traffic; scoping them to /api keeps
+// static SPA assets from triggering a session lookup per file.
+app.use('/api', attachUser);
+app.use('/api', ensureCsrfCookie);
+
+// Strip sensitive query strings from the access log: nearby search carries
+// precise coordinates, and the Google callback carries single-use OAuth codes
+// and state values. Everything else is logged unchanged.
+const REDACTED_QUERY_PATHS = ['/api/suppliers/nearby', '/api/auth/google/callback'];
+morgan.token('url', (req) => {
+  const url = req.originalUrl || req.url || '';
+  const [pathname] = url.split('?');
+  if (pathname && REDACTED_QUERY_PATHS.some((p) => pathname.startsWith(p))) {
+    return `${pathname}?[redacted]`;
+  }
+  return url;
+});
 app.use(morgan(config.isProd ? 'combined' : 'dev'));
 
 const apiLimiter = rateLimit({
@@ -85,11 +111,17 @@ app.get('/api/health', async (_req, res) => {
       },
     });
   } catch (err) {
-    res.status(503).json({ error: { message: 'Database unavailable', details: { _: err.message } } });
+    res.status(503).json({ error: { message: 'Database unavailable' } });
   }
 });
 
 app.use('/api', apiLimiter);
+app.use('/api', csrfProtection);
+// Phone verification is mounted before the generic /api/auth limiter: OTP sends
+// are throttled per account by a dedicated SMS guard (see routes/phone.js)
+// rather than the coarse, IP-based auth limiter, which would otherwise count
+// ordinary "wrong code" attempts against the sign-in budget.
+app.use('/api/auth/phone', phoneRoutes);
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/materials', materialRoutes);
 app.use('/api/suppliers', supplierRoutes);

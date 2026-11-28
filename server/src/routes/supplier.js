@@ -8,7 +8,11 @@ import { validateBody } from '../lib/validate.js';
 import { percentChange, round1 } from '../lib/geo.js';
 
 const router = Router();
-router.use(requireRole('supplier', 'admin'));
+// The supplier studio is for supplier accounts only. Admins have their own
+// /api/admin surface; previously admin was nominally allowed here but every
+// handler 404'd on the missing supplier profile. Contractor/other roles get a
+// clean 403 from requireRole instead.
+router.use(requireRole('supplier'));
 
 async function currentSupplier(req) {
   const supplier = await db.one('SELECT * FROM suppliers WHERE user_id = $1', [req.auth.userId]);
@@ -113,6 +117,10 @@ router.get(
           address: supplier.address,
           pincode: supplier.pincode,
           deliveryRadiusKm: supplier.delivery_radius_km,
+          lat: supplier.lat == null ? null : Number(supplier.lat),
+          lng: supplier.lng == null ? null : Number(supplier.lng),
+          coordsVerified: supplier.coords_verified,
+          locationUpdatedAt: supplier.location_updated_at,
         },
         kpis: {
           listingCount: listings.length,
@@ -179,6 +187,95 @@ router.get(
   }),
 );
 
+const locationSchema = z
+  .object({
+    lat: z.coerce.number().min(-90, 'Latitude must be between -90 and 90').max(90, 'Latitude must be between -90 and 90').optional(),
+    lng: z.coerce.number().min(-180, 'Longitude must be between -180 and 180').max(180, 'Longitude must be between -180 and 180').optional(),
+    city: z.string().trim().max(60).optional().or(z.literal('')),
+    pincode: z.string().trim().max(10).optional().or(z.literal('')),
+    confirm: z.boolean().optional(),
+    clear: z.boolean().optional(),
+  })
+  .refine((b) => b.clear || b.confirm || (b.lat !== undefined && b.lng !== undefined) || Boolean(b.city), {
+    message: 'Share your coordinates, pick a city, or confirm your saved location',
+  })
+  .refine((b) => (b.lat === undefined) === (b.lng === undefined), {
+    message: 'Latitude and longitude must be provided together',
+  });
+
+function serializeLocation(supplier) {
+  return {
+    lat: supplier.lat == null ? null : Number(supplier.lat),
+    lng: supplier.lng == null ? null : Number(supplier.lng),
+    coordsVerified: supplier.coords_verified,
+    locationUpdatedAt: supplier.location_updated_at,
+    city: supplier.city,
+    state: supplier.state,
+    pincode: supplier.pincode,
+    address: supplier.address,
+    deliveryRadiusKm: supplier.delivery_radius_km,
+  };
+}
+
+router.get(
+  '/location',
+  asyncHandler(async (req, res) => {
+    const supplier = await currentSupplier(req);
+    res.json({ data: { location: serializeLocation(supplier) } });
+  }),
+);
+
+router.patch(
+  '/location',
+  validateBody(locationSchema),
+  asyncHandler(async (req, res) => {
+    const supplier = await currentSupplier(req);
+    const b = req.body;
+
+    let lat = supplier.lat == null ? null : Number(supplier.lat);
+    let lng = supplier.lng == null ? null : Number(supplier.lng);
+    let verified = supplier.coords_verified;
+    let city = null;
+    let state = null;
+
+    if (b.clear) {
+      // Remove the location entirely — the supplier drops out of nearby search.
+      lat = null;
+      lng = null;
+      verified = false;
+    } else if (b.lat !== undefined && b.lng !== undefined) {
+      // Supplier-confirmed precise coordinates.
+      lat = b.lat;
+      lng = b.lng;
+      verified = true;
+    } else if (b.city) {
+      // City-level fallback: use the published centroid, never an invented point.
+      const meta = CITIES.find((c) => c.city.toLowerCase() === b.city.toLowerCase());
+      if (!meta) throw badRequest('Unknown city. Choose a city from the list or share your coordinates.');
+      lat = meta.lat;
+      lng = meta.lng;
+      verified = true;
+      city = meta.city;
+      state = meta.state;
+    } else if (b.confirm) {
+      if (lat == null || lng == null) throw badRequest('Save your coordinates before confirming them.');
+      verified = true;
+    }
+
+    const updated = await db.one(
+      `UPDATE suppliers
+          SET lat = $1, lng = $2, coords_verified = $3,
+              city = COALESCE($4, city), state = COALESCE($5, state),
+              pincode = COALESCE(NULLIF($6, ''), pincode),
+              location_updated_at = now()
+        WHERE id = $7 RETURNING *`,
+      [lat, lng, verified, city, state, b.pincode || '', supplier.id],
+    );
+
+    res.json({ data: { location: serializeLocation(updated) } });
+  }),
+);
+
 const listingSchema = z.object({
   materialId: z.coerce.number().int().positive(),
   price: z.coerce.number().positive('Enter a price greater than zero').max(10_000_000),
@@ -227,7 +324,7 @@ router.patch(
 
     const listing = await db.one('SELECT * FROM listings WHERE id = $1', [listingId]);
     if (!listing) throw notFound('Listing not found');
-    if (listing.supplier_id !== supplier.id && req.auth.role !== 'admin') {
+    if (listing.supplier_id !== supplier.id) {
       throw forbidden('This listing belongs to another supplier');
     }
     if (Object.keys(req.body).length === 0) throw badRequest('Nothing to update');
@@ -275,7 +372,7 @@ router.delete(
       Number(req.params.id),
     ]);
     if (!listing) throw notFound('Listing not found');
-    if (listing.supplier_id !== supplier.id && req.auth.role !== 'admin') {
+    if (listing.supplier_id !== supplier.id) {
       throw forbidden('This listing belongs to another supplier');
     }
     await db.query('DELETE FROM listings WHERE id = $1', [listing.id]);

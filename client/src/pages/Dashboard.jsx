@@ -2,6 +2,9 @@ import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
+import { useLocation } from '../context/LocationContext';
+import LocationBar from '../components/LocationBar';
+import NearbySuppliers from '../components/NearbySuppliers';
 import {
   Avatar,
   Badge,
@@ -28,6 +31,7 @@ import { formatNumber, formatPrice, timeAgo, unitLabel } from '../lib/format';
 export default function Dashboard() {
   const { user } = useAuth();
   const { city } = useAppData();
+  const { active: locationActive } = useLocation();
   const { data, loading, error, refetch } = useApi('/dashboard', { deps: [] });
 
   const stats = data?.stats;
@@ -88,6 +92,14 @@ export default function Dashboard() {
                 hint="live quotes to compare"
                 icon={<SparkIcon size={18} />}
               />
+            </div>
+
+            <div className="dash-nearby">
+              <LocationBar
+                heading="Suppliers near you"
+                hint="Detect your location to see the closest yards and the rates they have in stock."
+              />
+              {locationActive && <NearbySuppliers limit={3} showViewAll />}
             </div>
 
             <div className="dash-grid">

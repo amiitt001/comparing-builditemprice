@@ -16,6 +16,26 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email));
 
+-- Session invalidation (additive migration for databases created before it).
+-- Every token embeds the user's session_version; incrementing the column on
+-- logout or a password change instantly revokes all outstanding tokens.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version integer NOT NULL DEFAULT 0;
+
+-- Google sign-in (additive migration). `google_sub` stores the stable Google
+-- subject ("sub") claim that identifies the account at Google. It is nullable so
+-- email/password users are unaffected, and unique so one Google identity maps to
+-- exactly one BuildPrice account. The partial index ignores NULLs (multiple
+-- password-only users are fine) and lets the lookup by subject use an index.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub text;
+CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_idx ON users (google_sub) WHERE google_sub IS NOT NULL;
+
+-- Phone verification (additive migration). `phone` already exists (nullable);
+-- `phone_verified_at` records when the number was last confirmed through Twilio
+-- Verify and stays NULL until then. A NULL timestamp is the single source of
+-- truth for "not verified" — the client is never trusted for this. Existing rows
+-- keep NULL so nobody is marked verified by running this migration.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz;
+
 CREATE TABLE IF NOT EXISTS suppliers (
   id                  serial PRIMARY KEY,
   user_id             integer UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -30,8 +50,10 @@ CREATE TABLE IF NOT EXISTS suppliers (
   website             text,
   category            text NOT NULL,
   gstin               text,
-  lat                 double precision NOT NULL,
-  lng                 double precision NOT NULL,
+  lat                 double precision,
+  lng                 double precision,
+  coords_verified     boolean NOT NULL DEFAULT false,
+  location_updated_at timestamptz,
   rating              numeric(2, 1) NOT NULL DEFAULT 4.5,
   review_count        integer NOT NULL DEFAULT 0,
   verified            boolean NOT NULL DEFAULT false,
@@ -43,6 +65,17 @@ CREATE TABLE IF NOT EXISTS suppliers (
 
 CREATE INDEX IF NOT EXISTS suppliers_city_idx ON suppliers (city);
 CREATE INDEX IF NOT EXISTS suppliers_category_idx ON suppliers (category);
+
+-- Additive location migration for databases created before smart location
+-- support. The CREATE TABLE above is a no-op on an existing table, so these
+-- statements (all idempotent) bring older databases up to the same shape.
+-- Coordinates are nullable so a supplier can exist without a confirmed
+-- location, and only rows with coords_verified = true appear in distance
+-- based searches.
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS coords_verified boolean NOT NULL DEFAULT false;
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS location_updated_at timestamptz;
+ALTER TABLE suppliers ALTER COLUMN lat DROP NOT NULL;
+ALTER TABLE suppliers ALTER COLUMN lng DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS materials (
   id             serial PRIMARY KEY,

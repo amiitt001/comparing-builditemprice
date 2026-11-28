@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { API_BASE, patch, tokenStore } from '../api';
+import { del, download, patch, post } from '../api';
 import { useApi, useDebounced } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -9,7 +9,10 @@ import {
   Badge,
   EmptyState,
   ErrorState,
+  Field,
   LoadingBlock,
+  Modal,
+  Pagination,
   PriceDelta,
   Rating,
   StatCard,
@@ -60,6 +63,152 @@ function ComparisonChart({ series }) {
   );
 }
 
+const EMPTY_MATERIAL = {
+  name: '',
+  category: '',
+  brand: '',
+  unit: '',
+  unitNote: '',
+  specification: '',
+  description: '',
+  accent: 'steel',
+  slug: '',
+};
+
+function MaterialEditor({ open, material, categories, onClose, onSaved }) {
+  const { success, error: toastError } = useToast();
+  const [form, setForm] = useState(EMPTY_MATERIAL);
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setErrors({});
+    setForm(
+      material
+        ? {
+            name: material.name || '',
+            category: material.category || '',
+            brand: material.brand || '',
+            unit: material.unit || '',
+            unitNote: material.unitNote || '',
+            specification: material.specification || '',
+            description: material.description || '',
+            accent: material.accent || 'steel',
+            slug: material.slug || '',
+          }
+        : EMPTY_MATERIAL,
+    );
+  }, [open, material]);
+
+  const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    const payload = {
+      name: form.name,
+      category: form.category,
+      unit: form.unit,
+      brand: form.brand || '',
+      unitNote: form.unitNote || '',
+      specification: form.specification || '',
+      description: form.description || '',
+      accent: form.accent || 'steel',
+      slug: form.slug || '',
+    };
+    try {
+      if (material) {
+        await patch(`/admin/materials/${material.id}`, payload);
+        success(`${payload.name} updated.`);
+      } else {
+        await post('/admin/materials', payload);
+        success(`${payload.name} added to the catalogue.`);
+      }
+      onSaved();
+    } catch (err) {
+      if (err.details) setErrors(err.details);
+      toastError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      eyebrow={material ? 'Edit material' : 'New material'}
+      title={material ? material.name : 'Add a material'}
+      size="lg"
+      footer={
+        <>
+          <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" form="material-form" className="btn btn--primary" disabled={busy}>
+            {busy ? 'Saving…' : material ? 'Save changes' : 'Create material'}
+          </button>
+        </>
+      }
+    >
+      <form id="material-form" className="form-stack" onSubmit={submit}>
+        <div className="grid-2">
+          <Field label="Name" htmlFor="mat-name" error={errors.name}>
+            <input id="mat-name" value={form.name} onChange={update('name')} data-autofocus required />
+          </Field>
+          <Field
+            label="Category"
+            htmlFor="mat-category"
+            error={errors.category}
+            hint="Pick an existing category or type a new one"
+          >
+            <input
+              id="mat-category"
+              list="material-categories"
+              value={form.category}
+              onChange={update('category')}
+              required
+            />
+            <datalist id="material-categories">
+              {categories.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </Field>
+        </div>
+
+        <div className="grid-2">
+          <Field label="Unit" htmlFor="mat-unit" error={errors.unit} hint="e.g. bag, tonne, sq ft">
+            <input id="mat-unit" value={form.unit} onChange={update('unit')} required />
+          </Field>
+          <Field label="Brand" htmlFor="mat-brand" error={errors.brand}>
+            <input id="mat-brand" value={form.brand} onChange={update('brand')} />
+          </Field>
+        </div>
+
+        <div className="grid-2">
+          <Field label="Unit note" htmlFor="mat-unitnote" error={errors.unitNote}>
+            <input id="mat-unitnote" value={form.unitNote} onChange={update('unitNote')} placeholder="50 kg bag" />
+          </Field>
+          <Field label="Slug" htmlFor="mat-slug" error={errors.slug} hint="Leave blank to generate from the name">
+            <input id="mat-slug" value={form.slug} onChange={update('slug')} />
+          </Field>
+        </div>
+
+        <Field label="Specification" htmlFor="mat-spec" error={errors.specification}>
+          <input id="mat-spec" value={form.specification} onChange={update('specification')} />
+        </Field>
+
+        <Field label="Description" htmlFor="mat-desc" error={errors.description}>
+          <textarea id="mat-desc" rows="3" value={form.description} onChange={update('description')} />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
 export default function Admin() {
   const { user } = useAuth();
   const { success, error: toastError } = useToast();
@@ -68,9 +217,20 @@ export default function Admin() {
   const debounced = useDebounced(search, 350);
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [userPage, setUserPage] = useState(1);
   const [supplierFilter, setSupplierFilter] = useState('false');
+  const [matSearch, setMatSearch] = useState('');
+  const matDebounced = useDebounced(matSearch, 350);
+  const [matCategory, setMatCategory] = useState('');
+  const [matPage, setMatPage] = useState(1);
+  const [matEditor, setMatEditor] = useState(null); // null | { material: object|null }
+  const [matBusyId, setMatBusyId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [downloading, setDownloading] = useState(false);
+
+  // Any filter change returns the user list to the first page.
+  useEffect(() => setUserPage(1), [roleFilter, statusFilter, debounced]);
+  useEffect(() => setMatPage(1), [matCategory, matDebounced]);
 
   const overview = useApi('/admin/overview');
   const usersPath =
@@ -79,9 +239,20 @@ export default function Admin() {
           ...(roleFilter ? { role: roleFilter } : {}),
           ...(statusFilter ? { status: statusFilter } : {}),
           ...(debounced ? { search: debounced } : {}),
+          page: String(userPage),
         }).toString()}`
       : null;
-  const users = useApi(usersPath, { deps: [roleFilter, statusFilter, debounced] });
+  const users = useApi(usersPath, { deps: [roleFilter, statusFilter, debounced, userPage] });
+
+  const materialsPath =
+    tab === 'materials'
+      ? `/admin/materials?${new URLSearchParams({
+          ...(matCategory ? { category: matCategory } : {}),
+          ...(matDebounced ? { search: matDebounced } : {}),
+          page: String(matPage),
+        }).toString()}`
+      : null;
+  const materials = useApi(materialsPath, { deps: [matCategory, matDebounced, matPage] });
 
   const suppliersPath =
     tab === 'suppliers'
@@ -94,11 +265,21 @@ export default function Admin() {
   const data = overview.data;
   const kpis = data?.kpis;
 
+  const userRows = users.data?.data || [];
+  const userMeta = users.data?.meta;
+  const materialRows = materials.data?.data || [];
+  const materialMeta = materials.data?.meta;
+  const categories = useMemo(
+    () => (data?.categoryCoverage || []).map((c) => c.category).filter(Boolean),
+    [data],
+  );
+
   const tabs = useMemo(
     () => [
       { id: 'overview', label: 'Overview' },
       { id: 'users', label: 'Users' },
       { id: 'suppliers', label: 'Suppliers' },
+      { id: 'materials', label: 'Materials' },
       { id: 'prices', label: 'Price updates' },
     ],
     [],
@@ -123,7 +304,11 @@ export default function Admin() {
     setBusyId(row.id);
     try {
       await patch(`/admin/users/${row.id}/status`, { status: next });
-      users.setData(users.data.map((u) => (u.id === row.id ? { ...u, status: next } : u)));
+      // Preserve the paginated envelope while patching the changed row in place.
+      users.setData({
+        ...users.data,
+        data: userRows.map((u) => (u.id === row.id ? { ...u, status: next } : u)),
+      });
       success(`${row.name} ${next === 'active' ? 'reactivated' : 'suspended'}.`);
       overview.refetch();
     } catch (err) {
@@ -133,14 +318,37 @@ export default function Admin() {
     }
   };
 
+  const removeMaterial = async (material) => {
+    if (!window.confirm(`Delete “${material.name}”? This cannot be undone.`)) return;
+    setMatBusyId(material.id);
+    try {
+      await del(`/admin/materials/${material.id}`);
+      success(`${material.name} removed from the catalogue.`);
+      materials.refetch();
+      overview.refetch();
+    } catch (err) {
+      // A material in use returns 409 unless the cascade is explicitly forced.
+      if (err.status === 409 && window.confirm(`${err.message}\n\nDelete it and its listings anyway?`)) {
+        try {
+          await del(`/admin/materials/${material.id}?force=true`);
+          success(`${material.name} and its listings were deleted.`);
+          materials.refetch();
+          overview.refetch();
+        } catch (forcedErr) {
+          toastError(forcedErr.message);
+        }
+      } else {
+        toastError(err.message);
+      }
+    } finally {
+      setMatBusyId(null);
+    }
+  };
+
   const downloadReport = async () => {
     setDownloading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/report.csv`, {
-        headers: { authorization: `Bearer ${tokenStore.get()}` },
-      });
-      if (!res.ok) throw new Error('Could not generate the report');
-      const blob = await res.blob();
+      const blob = await download('/admin/report.csv');
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -190,9 +398,11 @@ export default function Admin() {
       </div>
 
       <div className="container page">
-        {overview.error ? (
+        {/* Only the overview tab depends on the KPI request. A failed overview
+            must not hide Users/Suppliers/Materials, which load independently. */}
+        {tab === 'overview' && overview.error ? (
           <ErrorState error={overview.error} onRetry={overview.refetch} title="Could not load the admin overview" />
-        ) : overview.loading && !data ? (
+        ) : tab === 'overview' && overview.loading && !data ? (
           <LoadingBlock rows={5} />
         ) : (
           <>
@@ -432,64 +642,67 @@ export default function Admin() {
                   <ErrorState error={users.error} onRetry={users.refetch} />
                 ) : users.loading && !users.data ? (
                   <LoadingBlock rows={5} />
-                ) : !users.data?.length ? (
+                ) : !userRows.length ? (
                   <EmptyState title="No users match this filter" body="Try a different role, status or search term." />
                 ) : (
-                  <div className="price-table-wrap">
-                    <table className="price-table price-table--admin admin-table">
-                      <thead>
-                        <tr>
-                          <th>User</th>
-                          <th>Role</th>
-                          <th>City</th>
-                          <th>Inquiries</th>
-                          <th>Joined</th>
-                          <th>Status</th>
-                          <th aria-label="Actions" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {users.data.map((u) => (
-                          <tr key={u.id}>
-                            <td>
-                              <div className="admin-user">
-                                <Avatar name={u.name} size={34} tone={u.role === 'admin' ? 'amber' : 'ink'} />
-                                <div>
-                                  <strong>{u.name}</strong>
-                                  <span>{u.email}</span>
-                                </div>
-                              </div>
-                            </td>
-                            <td>
-                              <Badge tone={ROLE_TONE[u.role] || 'neutral'}>{u.role}</Badge>
-                            </td>
-                            <td>{u.city || '—'}</td>
-                            <td className="num">{formatNumber(u.inquiriesSent)}</td>
-                            <td>{formatDateTime(u.createdAt)}</td>
-                            <td>
-                              <Badge tone={u.status === 'active' ? 'green' : 'red'} dot>
-                                {u.status}
-                              </Badge>
-                            </td>
-                            <td>
-                              {u.id === user?.id ? (
-                                <span className="muted">You</span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className={`btn btn--xs ${u.status === 'active' ? 'btn--danger-ghost' : 'btn--secondary'}`}
-                                  onClick={() => toggleUser(u)}
-                                  disabled={busyId === u.id}
-                                >
-                                  {busyId === u.id ? 'Saving…' : u.status === 'active' ? 'Suspend' : 'Reactivate'}
-                                </button>
-                              )}
-                            </td>
+                  <>
+                    <div className="price-table-wrap">
+                      <table className="price-table price-table--admin admin-table">
+                        <thead>
+                          <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>City</th>
+                            <th>Inquiries</th>
+                            <th>Joined</th>
+                            <th>Status</th>
+                            <th aria-label="Actions" />
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {userRows.map((u) => (
+                            <tr key={u.id}>
+                              <td>
+                                <div className="admin-user">
+                                  <Avatar name={u.name} size={34} tone={u.role === 'admin' ? 'amber' : 'ink'} />
+                                  <div>
+                                    <strong>{u.name}</strong>
+                                    <span>{u.email}</span>
+                                  </div>
+                                </div>
+                              </td>
+                              <td>
+                                <Badge tone={ROLE_TONE[u.role] || 'neutral'}>{u.role}</Badge>
+                              </td>
+                              <td>{u.city || '—'}</td>
+                              <td className="num">{formatNumber(u.inquiriesSent)}</td>
+                              <td>{formatDateTime(u.createdAt)}</td>
+                              <td>
+                                <Badge tone={u.status === 'active' ? 'green' : 'red'} dot>
+                                  {u.status}
+                                </Badge>
+                              </td>
+                              <td>
+                                {u.id === user?.id ? (
+                                  <span className="muted">You</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={`btn btn--xs ${u.status === 'active' ? 'btn--danger-ghost' : 'btn--secondary'}`}
+                                    onClick={() => toggleUser(u)}
+                                    disabled={busyId === u.id}
+                                  >
+                                    {busyId === u.id ? 'Saving…' : u.status === 'active' ? 'Suspend' : 'Reactivate'}
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Pagination meta={userMeta} onPage={setUserPage} />
+                  </>
                 )}
               </section>
             )}
@@ -594,6 +807,114 @@ export default function Admin() {
               </section>
             )}
 
+            {tab === 'materials' && (
+              <section className="panel">
+                <div className="panel__head panel__head--wrap">
+                  <div>
+                    <h2>Material catalogue</h2>
+                    <p className="muted">Add, edit and retire the materials suppliers list against</p>
+                  </div>
+                  <div className="panel__head-actions">
+                    <div className="input-icon input-icon--sm">
+                      <SearchIcon size={15} />
+                      <input
+                        type="search"
+                        value={matSearch}
+                        onChange={(e) => setMatSearch(e.target.value)}
+                        placeholder="Name, brand or slug"
+                        aria-label="Search materials"
+                      />
+                    </div>
+                    <select
+                      value={matCategory}
+                      onChange={(e) => setMatCategory(e.target.value)}
+                      aria-label="Filter by category"
+                    >
+                      <option value="">All categories</option>
+                      {categories.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      onClick={() => setMatEditor({ material: null })}
+                    >
+                      New material
+                    </button>
+                  </div>
+                </div>
+
+                {materials.error ? (
+                  <ErrorState error={materials.error} onRetry={materials.refetch} />
+                ) : materials.loading && !materials.data ? (
+                  <LoadingBlock rows={5} />
+                ) : !materialRows.length ? (
+                  <EmptyState
+                    title="No materials match this filter"
+                    body="Create a material to give suppliers something to list."
+                  />
+                ) : (
+                  <>
+                    <div className="price-table-wrap">
+                      <table className="price-table price-table--admin admin-table">
+                        <thead>
+                          <tr>
+                            <th>Material</th>
+                            <th>Category</th>
+                            <th>Brand</th>
+                            <th>Unit</th>
+                            <th>Listings</th>
+                            <th aria-label="Actions" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {materialRows.map((m) => (
+                            <tr key={m.id}>
+                              <td>
+                                <div className="admin-user">
+                                  <div>
+                                    <strong>{m.name}</strong>
+                                    <span className="mono">{m.slug}</span>
+                                  </div>
+                                </div>
+                              </td>
+                              <td>{m.category}</td>
+                              <td>{m.brand || '—'}</td>
+                              <td>{m.unitNote ? `${m.unit} · ${m.unitNote}` : m.unit}</td>
+                              <td className="num">{formatNumber(m.listings)}</td>
+                              <td>
+                                <div className="row-actions">
+                                  <button
+                                    type="button"
+                                    className="btn btn--xs btn--secondary"
+                                    onClick={() => setMatEditor({ material: m })}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn--xs btn--danger-ghost"
+                                    onClick={() => removeMaterial(m)}
+                                    disabled={matBusyId === m.id}
+                                  >
+                                    {matBusyId === m.id ? 'Deleting…' : 'Delete'}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Pagination meta={materialMeta} onPage={setMatPage} />
+                  </>
+                )}
+              </section>
+            )}
+
             {tab === 'prices' && (
               <section className="panel">
                 <div className="panel__head">
@@ -650,6 +971,18 @@ export default function Admin() {
           </>
         )}
       </div>
+
+      <MaterialEditor
+        open={Boolean(matEditor)}
+        material={matEditor?.material || null}
+        categories={categories}
+        onClose={() => setMatEditor(null)}
+        onSaved={() => {
+          setMatEditor(null);
+          materials.refetch();
+          overview.refetch();
+        }}
+      />
     </div>
   );
 }

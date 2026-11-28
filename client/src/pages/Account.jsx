@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar, Badge, Field } from '../components/ui';
+import PhoneVerification from '../components/PhoneVerification';
 import {
   ArrowRight,
   BookmarkIcon,
@@ -186,7 +187,7 @@ export default function Account() {
                   required
                 />
               </Field>
-              <Field label="Phone number" htmlFor="ac-phone" error={profileErrors.phone}>
+              <Field label="Phone number" htmlFor="ac-phone" error={profileErrors.phone} hint="Changing this clears any existing verification — confirm the new number below.">
                 <input
                   id="ac-phone"
                   type="tel"
@@ -236,6 +237,12 @@ export default function Account() {
               </button>
             </div>
           </form>
+
+          <PhoneVerification
+            value={user?.phone || ''}
+            verified={Boolean(user?.phoneVerified)}
+            verifiedAt={user?.phoneVerifiedAt}
+          />
 
           <form className="panel form-stack" onSubmit={savePassword}>
             <div className="panel__head">

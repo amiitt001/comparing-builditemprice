@@ -79,6 +79,7 @@ points) so every screen is populated on first run.
 ### Cross-cutting
 
 - JWT auth via httpOnly cookie **and** `Authorization: Bearer` fallback.
+- Google sign-in (OAuth 2.0 Authorization Code + PKCE, OpenID Connect) alongside email/password.
 - scrypt password hashing, zod validation on every write, helmet headers and rate limiting.
 - Role-based route guards on both client and server.
 - Responsive layout down to small phones, including an off-canvas filter drawer.
@@ -259,6 +260,10 @@ Passwords are configurable at seed time with `SEED_PASSWORD`. **Change all demo 
 | `JWT_SECRET` | dev placeholder | **Required in production** — signing key |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Comma-separated allowed browser origins; `*` allows all |
+| `GOOGLE_CLIENT_ID` | _(empty)_ | Google OAuth client id; empty hides Google sign-in |
+| `GOOGLE_CLIENT_SECRET` | _(empty)_ | Google OAuth client secret (never logged or returned) |
+| `GOOGLE_CALLBACK_URL` | _(empty)_ | Must exactly match a redirect URI on the Google client |
+| `CLIENT_URL` | `CLIENT_ORIGIN` | Browser origin the API returns to after Google sign-in |
 | `AUTO_SEED` | `true` | Seed an empty database on boot |
 | `SEED_PASSWORD` | `Demo@12345` | Password for seeded demo accounts |
 | `TEST_PORT` | `4100` | Port used by `npm test` |
@@ -280,15 +285,30 @@ cp client/.env.example client/.env
 ## API reference
 
 All endpoints are under `/api`. JSON bodies; errors follow `{ error: { message, details? } }`.
-Auth accepts an httpOnly `bp_session` cookie or `Authorization: Bearer <token>`.
+Auth accepts a secure httpOnly `bp_session` cookie (what the SPA uses) or `Authorization: Bearer <token>`
+for API clients. A non-sensitive, JavaScript-readable `bp_auth` hint cookie tells the SPA that a session
+may exist, so it only probes `/auth/me` when one plausibly does (no guaranteed 401 for guests).
+Cookie sessions are CSRF-protected: fetch a token from `GET /auth/csrf` (also set as the
+readable `bp_csrf` cookie at login) and echo it in the `x-csrf-token` header on any `POST`/`PATCH`/`DELETE`.
+Bearer requests are exempt. Tokens embed a `session_version`; logout and password changes revoke every
+outstanding token for the account.
+
+Third-party sign-in uses the same session: the Google callback issues the ordinary `bp_session` cookie.
+Start it by sending the browser to `GET /auth/google` (the SPA's "Continue with Google" button does this);
+Google redirects back to `GET /auth/google/callback`, which validates `state` + PKCE, verifies the ID
+token and then returns to `${CLIENT_URL}/auth/callback`. No token is ever placed in a URL.
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | `GET` | `/health` | — | Liveness + database engine |
 | `GET` | `/meta` | — | Categories, cities, platform stats |
+| `GET` | `/auth/providers` | — | Which external providers are configured (`{ google }`) |
+| `GET` | `/auth/google` | — | Begin Google sign-in (302 to Google) |
+| `GET` | `/auth/google/callback` | — | Google redirect target; issues the session cookie |
 | `POST` | `/auth/register` | — | Create contractor/supplier account |
 | `POST` | `/auth/login` | — | Sign in, set cookie, return token |
-| `POST` | `/auth/logout` | — | Clear session cookie |
+| `POST` | `/auth/logout` | Optional | Revoke tokens + clear cookies |
+| `GET` | `/auth/csrf` | — | Issue/return the CSRF token |
 | `GET` | `/auth/me` | User | Current profile |
 | `PATCH` | `/auth/me` | User | Update name/phone/city/company |
 | `PATCH` | `/auth/password` | User | Change password |
@@ -312,8 +332,13 @@ Auth accepts an httpOnly `bp_session` cookie or `Authorization: Bearer <token>`.
 | `DELETE` | `/supplier/listings/:id` | Supplier | Remove a listing |
 | `PATCH` | `/supplier/profile` | Supplier | Update company profile |
 | `GET` | `/admin/overview` | Admin | KPIs, 14-day series, recent updates |
-| `GET` | `/admin/users` | Admin | User list with filters |
+| `GET` | `/admin/users` | Admin | Paginated user list with filters |
 | `PATCH` | `/admin/users/:id/status` | Admin | Suspend/reactivate |
+| `GET` | `/admin/materials` | Admin | Paginated material catalogue |
+| `GET` | `/admin/materials/:id` | Admin | One material with listing count |
+| `POST` | `/admin/materials` | Admin | Create a material |
+| `PATCH` | `/admin/materials/:id` | Admin | Update a material |
+| `DELETE` | `/admin/materials/:id` | Admin | Delete (409 while in use; `?force=true` to cascade) |
 | `GET` | `/admin/suppliers` | Admin | Supplier moderation list |
 | `PATCH` | `/admin/suppliers/:id/verify` | Admin | Verify/unverify |
 | `GET` | `/admin/price-updates` | Admin | Recent price-change feed |
@@ -361,7 +386,7 @@ npm test              # self-contained: boots the API on :4100 against .data/tes
 npm run test:smoke    # against an already-running server on :4000 (override with BASE)
 ```
 
-`npm test` sets `NODE_ENV=test`, uses an isolated PGlite database and runs 17 checks over real HTTP:
+`npm test` sets `NODE_ENV=test`, uses an isolated PGlite database and runs 51 checks over real HTTP:
 
 - health, metadata and search pagination
 - material detail: offers, single lowest flag, trend, distance
@@ -370,22 +395,45 @@ npm run test:smoke    # against an already-running server on :4000 (override wit
 - bookmark add/list/remove
 - inquiry creation and buyer scoping
 - supplier dashboard listing update and role isolation
-- admin KPIs, user filters, 403 for non-admins
+- admin KPIs, paginated user filters, 403 for non-admins
 - registration validation and successful signup
+- cookie flags, CSRF enforcement on cookie writes, Bearer exemption
+- invalid, tampered and expired JWT rejection
+- admin material CRUD, cascade guard, admin→supplier 403
+- Google OAuth (mocked client): state + PKCE, new-user registration, existing-account
+  linking, SUPPLIER/ADMIN role preservation, invalid state, invalid ID token, unverified
+  email, duplicate prevention, session persistence, CSRF and logout revocation
+- logout cookie clearing and server-side token revocation
+
+The Google checks replace the Google client with an in-process fake, so no request reaches
+Google. A real Google browser login must still be exercised manually (see below).
 
 Manual QA checklist and acceptance criteria live in [`PRD.md`](PRD.md).
 
 ## Security
 
 - **Passwords:** scrypt with per-user salt and timing-safe comparison; minimum 8 characters.
-- **Sessions:** JWT signed with `JWT_SECRET`, 7-day expiry, httpOnly/SameSite cookie plus Bearer
-  fallback for API clients.
-- **Roles:** `requireAuth` / `requireRole` middleware; supplier queries always scope to the signed-in
-  supplier, inquiry reads are scoped by role.
+- **Sessions:** JWT signed with `JWT_SECRET` (HS256, issuer-checked), 7-day expiry, stored in a
+  secure httpOnly `bp_session` cookie (`SameSite=Lax` in dev, `SameSite=None; Secure` in production)
+  with a Bearer fallback for API clients. The SPA never stores the token in JS-readable storage.
+- **Google sign-in:** Authorization Code flow with PKCE (S256) via the official `google-auth-library`.
+  `state` and the PKCE verifier live in a short-lived, HttpOnly, signed `bp_oauth` cookie scoped to the
+  callback path; the ID token's signature, issuer, audience and expiry are verified and the email must
+  be Google-verified. Accounts are matched by Google `sub` (unique index) and only linked to an
+  existing email when that identity is verified; new accounts default to CONTRACTOR and existing
+  SUPPLIER/ADMIN roles are preserved. Google-only accounts get an unusable random password hash. The
+  callback issues the standard session cookie — no token in a URL, no second auth system.
+- **Revocation:** tokens carry the user's `session_version`; logout, password changes and suspension
+  invalidate every outstanding token immediately (the version is checked on each request).
+- **CSRF:** double-submit cookie — the readable `bp_csrf` cookie must be echoed in `x-csrf-token` for
+  cookie-authenticated writes (timing-safe compare). Bearer requests and login/logout are exempt.
+- **Roles:** `requireAuth` / `requireRole` middleware; roles come only from the verified token +
+  database, never the client. Supplier queries always scope to the signed-in supplier, inquiry reads
+  are scoped by role, and `/api/supplier/*` is supplier-only (admins get a clean 403).
 - **Validation:** zod schemas for bodies, queries and params; field-level error details; JSON body
   limit 200 KB.
-- **Transport & headers:** helmet, explicit CORS allow-list in production, `trust proxy`,
-  rate limits (30 auth attempts / 15 min; 1,000 API requests / 15 min).
+- **Transport & headers:** helmet, explicit CORS allow-list with credential reflection (never `*`),
+  `trust proxy`, rate limits (30 auth attempts / 15 min; 1,000 API requests / 15 min).
 - **SQL:** parameterised queries throughout; dynamic `ORDER BY` selected from a fixed map.
 - **Operational:** no secrets in the repo; `.env` and PGlite data are git-ignored.
 
@@ -409,6 +457,8 @@ alternative are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
   API map, KPIs, risks, milestones and acceptance criteria.
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Render blueprint walkthrough, verification and
   troubleshooting.
+- [`docs/DATABASE.md`](docs/DATABASE.md) — connecting a Supabase PostgreSQL database, seeding and
+  verification.
 
 ## Roadmap
 

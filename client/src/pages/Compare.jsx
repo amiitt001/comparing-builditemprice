@@ -490,7 +490,9 @@ export default function Compare() {
       <InquiryModal
         open={Boolean(modalSupplier)}
         onClose={() => setModalSupplier(null)}
-        supplier={modalSupplier || { id: 0, companyName: '' }}
+        // `modalSupplier` is an offer row, which carries `supplierId` rather than
+        // `id`; map it to the supplier shape the modal expects.
+        supplier={modalSupplier ? { ...modalSupplier, id: modalSupplier.supplierId } : { id: 0, companyName: '' }}
         material={material ? { ...material, id: material.id } : null}
         onSent={refetch}
       />

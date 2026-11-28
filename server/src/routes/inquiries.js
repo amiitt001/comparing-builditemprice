@@ -4,15 +4,55 @@ import { db } from '../db/index.js';
 import { asyncHandler, forbidden, notFound } from '../lib/errors.js';
 import { requireAuth } from '../lib/auth.js';
 import { validateBody } from '../lib/validate.js';
+import { normalizeIndianMobile } from '../lib/phone.js';
 
 const router = Router();
 
+// An empty quantity input arrives as '' (or is omitted entirely); treat both as
+// "not provided" so the field stays genuinely optional rather than coercing to 0.
+const quantitySchema = z.preprocess(
+  (value) => (value === '' || value === null ? undefined : value),
+  z.coerce
+    .number({ invalid_type_error: 'Enter a valid quantity' })
+    .int('Enter a whole number')
+    .min(1, 'Quantity must be at least 1')
+    .max(1_000_000, 'Quantity looks too large')
+    .optional(),
+);
+
+// Validate an Indian mobile number and store it in a single canonical form.
+const contactPhoneSchema = z
+  .string({
+    required_error: 'Enter a contact phone number',
+    invalid_type_error: 'Enter a contact phone number',
+  })
+  .trim()
+  .refine((value) => normalizeIndianMobile(value) !== null, {
+    message: 'Enter a valid 10-digit Indian mobile number, e.g. +91 98765 43210',
+  })
+  .transform((value) => normalizeIndianMobile(value));
+
 const createSchema = z.object({
-  supplierId: z.coerce.number().int().positive(),
-  materialId: z.coerce.number().int().positive().nullable().optional(),
-  quantity: z.coerce.number().int().min(1).max(1_000_000).optional(),
-  message: z.string().trim().min(10, 'Add a little more detail (at least 10 characters)').max(1200),
-  contactPhone: z.string().trim().min(10, 'Enter a reachable phone number').max(20),
+  supplierId: z.coerce
+    .number({ invalid_type_error: 'Select a supplier for this inquiry' })
+    .int('Select a supplier for this inquiry')
+    .positive('Select a supplier for this inquiry'),
+  materialId: z.coerce
+    .number({ invalid_type_error: 'Select a valid material' })
+    .int('Select a valid material')
+    .positive('Select a valid material')
+    .nullable()
+    .optional(),
+  quantity: quantitySchema,
+  message: z
+    .string({
+      required_error: 'Add a message for the supplier',
+      invalid_type_error: 'Add a message for the supplier',
+    })
+    .trim()
+    .min(10, 'Add a little more detail (at least 10 characters)')
+    .max(1200, 'Message is too long (1200 characters max)'),
+  contactPhone: contactPhoneSchema,
 });
 
 async function loadInquiry(id) {
@@ -27,8 +67,32 @@ async function loadInquiry(id) {
 
 router.use(requireAuth);
 
+/**
+ * Sending an inquiry requires a phone-verified account. The decision is made
+ * here from the stored `phone_verified_at` timestamp — never from a client flag
+ * or the phone typed into the form — so a stale/forged front-end state cannot
+ * bypass it. A field-level `phone` detail lets the modal react by surfacing OTP
+ * verification without losing the enquiry the person was writing.
+ */
+async function requireVerifiedPhone(req, _res, next) {
+  try {
+    const account = await db.one('SELECT phone_verified_at FROM users WHERE id = $1', [req.auth.userId]);
+    if (!account?.phone_verified_at) {
+      return next(
+        forbidden('Verify your phone number before sending an inquiry.', {
+          phone: 'Verify your phone number to send inquiries',
+        }),
+      );
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
 router.post(
   '/',
+  requireVerifiedPhone,
   validateBody(createSchema),
   asyncHandler(async (req, res) => {
     const { supplierId, materialId, quantity, message, contactPhone } = req.body;

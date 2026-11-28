@@ -1,25 +1,32 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { authApi, tokenStore } from '../api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { authApi, clearAuthHint, hasAuthHint } from '../api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(Boolean(tokenStore.get()));
+  // The session lives in an HttpOnly cookie that JavaScript cannot read, so we
+  // cannot tell whether one exists until the server answers /auth/me. A readable
+  // `bp_auth` hint tells us a session may exist; without it, a guest can skip the
+  // request that would otherwise always return 401.
+  const [loading, setLoading] = useState(true);
+  // Incremented on every local auth change so a bootstrap response that started
+  // before a login/logout cannot overwrite the newer state (race guard).
+  const epoch = useRef(0);
 
   const refresh = useCallback(async () => {
-    if (!tokenStore.get()) {
-      setUser(null);
+    const started = epoch.current;
+    if (!hasAuthHint()) {
+      if (epoch.current === started) setUser(null);
       setLoading(false);
       return null;
     }
     try {
       const data = await authApi.me();
-      setUser(data.user);
+      if (epoch.current === started) setUser(data.user);
       return data.user;
     } catch {
-      tokenStore.set(null);
-      setUser(null);
+      if (epoch.current === started) setUser(null);
       return null;
     } finally {
       setLoading(false);
@@ -30,27 +37,41 @@ export function AuthProvider({ children }) {
     refresh();
   }, [refresh]);
 
+  // The API layer emits this when an authenticated request is rejected mid-session
+  // (expired or revoked). Drop the local user and forget the hint.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      epoch.current += 1;
+      clearAuthHint();
+      setUser(null);
+    };
+    window.addEventListener('buildprice:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('buildprice:unauthorized', onUnauthorized);
+  }, []);
+
   const login = useCallback(async (credentials) => {
     const data = await authApi.login(credentials);
-    tokenStore.set(data.token);
+    epoch.current += 1;
     setUser(data.user);
+    setLoading(false);
     return data.user;
   }, []);
 
   const register = useCallback(async (payload) => {
     const data = await authApi.register(payload);
-    tokenStore.set(data.token);
+    epoch.current += 1;
     setUser(data.user);
+    setLoading(false);
     return data.user;
   }, []);
 
   const logout = useCallback(async () => {
+    epoch.current += 1;
     try {
       await authApi.logout();
     } catch {
-      /* ignore */
+      /* the local session is cleared regardless of the network result */
     }
-    tokenStore.set(null);
     setUser(null);
   }, []);
 

@@ -1,9 +1,33 @@
 import { Router } from 'express';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { CITIES } from '../db/data.js';
+import { config } from '../config.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
-import { signToken, setSessionCookie, clearSessionCookie, requireAuth } from '../lib/auth.js';
+import {
+  signToken,
+  setSessionCookie,
+  clearSessionCookie,
+  setCsrfCookie,
+  clearCsrfCookie,
+  setAuthHintCookie,
+  clearAuthHintCookie,
+  requireAuth,
+} from '../lib/auth.js';
+import {
+  isGoogleConfigured,
+  createState,
+  createPkcePair,
+  buildAuthUrl,
+  exchangeCode,
+  verifyGoogleIdToken,
+  setOAuthCookie,
+  clearOAuthCookie,
+  readOAuthCookie,
+  statesMatch,
+  clientErrorRedirect,
+} from '../lib/google.js';
 import { asyncHandler, badRequest, conflict, unauthorized, notFound } from '../lib/errors.js';
 import { validateBody } from '../lib/validate.js';
 
@@ -39,12 +63,64 @@ function publicUser(row, extra = {}) {
     email: row.email,
     role: row.role,
     phone: row.phone,
+    // Verification is derived from the database timestamp only — the client can
+    // never assert it. A changed (unverified) number clears the timestamp, so
+    // this flips back to false automatically.
+    phoneVerified: Boolean(row.phone_verified_at),
+    phoneVerifiedAt: row.phone_verified_at ?? null,
     city: row.city,
     companyName: row.company_name,
     status: row.status,
     createdAt: row.created_at,
     ...extra,
   };
+}
+
+/**
+ * Resolve the BuildPrice account behind a verified Google profile.
+ *
+ *  1. A known Google subject is authoritative — return that account as-is.
+ *  2. Otherwise, if a local account already exists for the (Google-verified)
+ *     email, link the two by storing the subject. The existing role — including
+ *     SUPPLIER or ADMIN — is deliberately left untouched.
+ *  3. Otherwise create a fresh account with the CONTRACTOR default role.
+ *
+ * The unique index on `google_sub` (and on lower(email)) makes duplicates
+ * impossible even under concurrent first sign-ins, which we recover from.
+ */
+async function findOrCreateGoogleUser(profile) {
+  const sub = String(profile.sub);
+  const email = String(profile.email).trim().toLowerCase();
+  const name =
+    String(profile.name || profile.given_name || email.split('@')[0]).trim().slice(0, 80) ||
+    'BuildPrice user';
+
+  const known = await db.one('SELECT * FROM users WHERE google_sub = $1', [sub]);
+  if (known) return known;
+
+  const byEmail = await db.one('SELECT * FROM users WHERE lower(email) = $1', [email]);
+  if (byEmail) {
+    return db.one('UPDATE users SET google_sub = $1 WHERE id = $2 RETURNING *', [sub, byEmail.id]);
+  }
+
+  // Google-only accounts get a random, unusable password hash so password login
+  // can never succeed for them (the column is NOT NULL).
+  const placeholder = await hashPassword(randomBytes(32).toString('hex'));
+  try {
+    return await db.one(
+      `INSERT INTO users (name, email, password_hash, role, google_sub)
+       VALUES ($1, $2, $3, 'contractor', $4) RETURNING *`,
+      [name, email, placeholder, sub],
+    );
+  } catch (err) {
+    if (err.code === '23505') {
+      const raced =
+        (await db.one('SELECT * FROM users WHERE google_sub = $1', [sub])) ||
+        (await db.one('SELECT * FROM users WHERE lower(email) = $1', [email]));
+      if (raced) return raced;
+    }
+    throw err;
+  }
 }
 
 router.post(
@@ -91,6 +167,8 @@ router.post(
 
     const token = signToken(user);
     setSessionCookie(res, token);
+    setCsrfCookie(res);
+    setAuthHintCookie(res);
 
     res.status(201).json({
       data: { token, user: publicUser(user, { supplierId }) },
@@ -119,15 +197,108 @@ router.post(
 
     const token = signToken(user);
     setSessionCookie(res, token);
+    setCsrfCookie(res);
+    setAuthHintCookie(res);
 
     res.json({ data: { token, user: publicUser(user, { supplierId }) } });
   }),
 );
 
-router.post('/logout', (req, res) => {
-  clearSessionCookie(res);
-  res.json({ data: { ok: true } });
+/**
+ * Issue (or return) a CSRF token for the current browser. The cookie is
+ * readable by JS so the SPA can echo it in the `x-csrf-token` header.
+ */
+router.get('/csrf', (req, res) => {
+  const existing = req.cookies?.[config.csrfCookieName];
+  const token = existing || setCsrfCookie(res);
+  res.json({ data: { csrfToken: token } });
 });
+
+// --------------------------------------------------------------------- Google
+// Third-party sign-in rides on the same session machinery as email/password:
+// the callback issues the ordinary BuildPrice JWT in the ordinary HttpOnly
+// cookie. No token is ever placed in a URL and no parallel auth system exists.
+
+/** Which external providers are enabled (no secrets). Lets the SPA hide the button. */
+router.get('/providers', (_req, res) => {
+  res.json({ data: { google: isGoogleConfigured() } });
+});
+
+/**
+ * Begin Google sign-in. Generate `state` (CSRF protection for the redirect) and
+ * a PKCE verifier, stash both in a short-lived signed HttpOnly cookie, then send
+ * the browser to Google's consent screen.
+ */
+router.get('/google', (req, res) => {
+  if (!isGoogleConfigured()) return clientErrorRedirect(res, 'google_disabled');
+  const state = createState();
+  const { verifier, challenge } = createPkcePair();
+  setOAuthCookie(res, { state, codeVerifier: verifier });
+  return res.redirect(302, buildAuthUrl({ state, codeChallenge: challenge }));
+});
+
+/**
+ * Google redirects here after consent. Validate `state` against the signed
+ * cookie, exchange the code (with its PKCE verifier), verify the ID token's
+ * signature/issuer/audience/expiry, require a verified email, then resolve the
+ * account and issue the standard session cookie.
+ */
+router.get(
+  '/google/callback',
+  asyncHandler(async (req, res) => {
+    try {
+      if (!isGoogleConfigured()) return clientErrorRedirect(res, 'google_disabled');
+
+      const { code, state, error } = req.query;
+      if (error) return clientErrorRedirect(res, 'google_denied');
+
+      const stored = readOAuthCookie(req);
+      if (!code || !state || !stored || !statesMatch(stored.state, state)) {
+        return clientErrorRedirect(res, 'google_state');
+      }
+
+      const tokens = await exchangeCode(String(code), stored.codeVerifier);
+      if (!tokens?.id_token) return clientErrorRedirect(res, 'google_token');
+
+      const profile = await verifyGoogleIdToken(tokens.id_token);
+      if (!profile?.sub) return clientErrorRedirect(res, 'google_token');
+      if (!profile.email) return clientErrorRedirect(res, 'google_email');
+      if (profile.email_verified !== true) {
+        return clientErrorRedirect(res, 'google_email_unverified');
+      }
+
+      const user = await findOrCreateGoogleUser(profile);
+      if (!user || user.status !== 'active') return clientErrorRedirect(res, 'google_suspended');
+
+      setSessionCookie(res, signToken(user));
+      setCsrfCookie(res);
+      setAuthHintCookie(res);
+      clearOAuthCookie(res);
+      return res.redirect(302, `${config.clientUrl}/auth/callback`);
+    } catch (err) {
+      // Never leak provider or internal detail to the browser; log for operators.
+      console.error('[google] sign-in failed:', err.message);
+      return clientErrorRedirect(res, 'google_failed');
+    }
+  }),
+);
+
+router.post(
+  '/logout',
+  asyncHandler(async (req, res) => {
+    // Revoke every outstanding token for this account, then clear the cookies.
+    if (req.auth?.userId) {
+      await db.query(
+        'UPDATE users SET session_version = session_version + 1 WHERE id = $1',
+        [req.auth.userId],
+      );
+    }
+    clearSessionCookie(res);
+    clearCsrfCookie(res);
+    clearAuthHintCookie(res);
+    res.json({ data: { ok: true } });
+  }),
+);
 
 router.get(
   '/me',
@@ -179,11 +350,22 @@ router.patch(
   validateBody(profileSchema),
   asyncHandler(async (req, res) => {
     const { name, phone, city, companyName } = req.body;
+    // `phone` is optional. Only a request that actually supplies it may change
+    // the stored number — otherwise a name/city-only edit would silently wipe
+    // the number and any verification attached to it.
+    const phoneProvided = phone !== undefined;
+    // Editing the phone number invalidates any prior verification: a verified
+    // number is only trustworthy while it stays the same. The CASE compares the
+    // old row value with the incoming one, so an unrelated profile edit keeps
+    // the existing verification.
     const user = await db.one(
-      `UPDATE users SET name = $1, phone = $2, city = COALESCE(NULLIF($3, ''), city),
+      `UPDATE users SET name = $1,
+        phone = CASE WHEN $6 THEN $2 ELSE phone END,
+        phone_verified_at = CASE WHEN $6 AND phone IS DISTINCT FROM $2 THEN NULL ELSE phone_verified_at END,
+        city = COALESCE(NULLIF($3, ''), city),
         company_name = COALESCE(NULLIF($4, ''), company_name)
        WHERE id = $5 RETURNING *`,
-      [name, phone || null, city || '', companyName || '', req.auth.userId],
+      [name, phone || null, city || '', companyName || '', req.auth.userId, phoneProvided],
     );
     if (!user) throw notFound('Account not found');
     res.json({ data: { user: publicUser(user) } });
@@ -205,7 +387,16 @@ router.patch(
       });
     }
     const hash = await hashPassword(req.body.newPassword);
-    await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, user.id]);
+    // Changing the password revokes every session, then re-issues a fresh one so
+    // the person who just changed it stays signed in.
+    const updated = await db.one(
+      `UPDATE users SET password_hash = $1, session_version = session_version + 1
+       WHERE id = $2 RETURNING id, role, session_version`,
+      [hash, user.id],
+    );
+    setSessionCookie(res, signToken(updated));
+    setCsrfCookie(res);
+    setAuthHintCookie(res);
     res.json({ data: { ok: true } });
   }),
 );

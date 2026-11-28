@@ -1,0 +1,417 @@
+/* ---------------------------------------------------------------
+   Smart location: detect bar, radius chips, nearby supplier cards
+   --------------------------------------------------------------- */
+
+/* --- Header "Nearby" trigger ---------------------------------- */
+
+.nearby-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.nearby-btn:hover {
+  border-color: var(--amber-deep);
+  color: var(--amber-deep);
+}
+
+.nearby-btn.is-active {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber-deep);
+}
+
+.nearby-btn svg {
+  color: var(--amber-deep);
+  flex: none;
+}
+
+.nearby-btn--mobile {
+  width: 100%;
+  justify-content: center;
+  padding: 0.62rem 1rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 900px) {
+  .nearby-btn--head {
+    display: none;
+  }
+}
+
+/* --- Location bar --------------------------------------------- */
+
+.location-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.05rem 1.15rem;
+  margin-bottom: 1.6rem;
+  background: linear-gradient(180deg, var(--card), var(--paper-2));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.location-bar__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.location-bar__glyph {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber-deep);
+  flex: none;
+}
+
+.location-bar__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.location-bar__copy strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.location-bar__copy p {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.location-bar__cta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.location-bar__status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.location-bar__status svg {
+  flex: none;
+}
+
+.location-bar__status.is-success {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.location-bar__status.is-error {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.location-bar__status .text-link {
+  margin-left: auto;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.location-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.location-bar__row .chip-row {
+  margin-bottom: 0;
+}
+
+.location-bar__label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  flex: none;
+}
+
+.location-bar__manual {
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.location-bar__manual .city-select {
+  min-width: 190px;
+}
+
+.location-bar__pin {
+  width: 132px;
+}
+
+.location-bar__pin,
+.location-bar__manual .city-select select {
+  font-size: 0.82rem;
+}
+
+/* --- Nearby results ------------------------------------------- */
+
+.nearby {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.nearby__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.nearby__head h2 {
+  font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+  margin-bottom: 0.2rem;
+}
+
+.nearby__head p {
+  font-size: 0.85rem;
+}
+
+.nearby__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.nearby__note {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.76rem;
+  color: var(--muted-2);
+  line-height: 1.5;
+}
+
+.nearby__note svg {
+  flex: none;
+  color: var(--muted-2);
+}
+
+.ncard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.05rem 1.15rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ncard:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.ncard__top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ncard__id {
+  flex: 1;
+  min-width: 0;
+}
+
+.ncard__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.ncard__name:hover {
+  color: var(--amber-deep);
+}
+
+.ncard__sub {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.ncard__sub svg {
+  display: inline;
+  vertical-align: -2px;
+  color: var(--muted-2);
+}
+
+.ncard__distance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  line-height: 1.1;
+}
+
+.ncard__distance strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--amber-deep);
+}
+
+.ncard__distance small {
+  font-size: 0.68rem;
+  color: var(--muted-2);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ncard__materials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 0.7rem;
+  padding: 0.75rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.ncard__material {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.3rem 0.35rem;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s ease;
+  min-width: 0;
+}
+
+.ncard__material:hover {
+  background: var(--card);
+}
+
+.ncard__material-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ncard__material-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  line-height: 1.15;
+}
+
+.ncard__material-price strong {
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+
+.ncard__material-price small {
+  font-size: 0.66rem;
+  color: var(--muted-2);
+}
+
+.ncard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  font-size: 0.79rem;
+}
+
+.ncard__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ncard--skeleton {
+  gap: 0.6rem;
+  min-height: 112px;
+}
+
+.art--thumb-xs {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  border-radius: 9px;
+  flex: none;
+}
+
+.art--thumb-xs .art__svg {
+  width: 86%;
+}
+
+/* --- Nearby section on the dashboard -------------------------- */
+
+.dash-nearby {
+  margin-top: 1.6rem;
+}
+
+@media (max-width: 720px) {
+  .ncard__materials {
+    grid-template-columns: 1fr;
+  }
+
+  .location-bar__head {
+    flex-wrap: wrap;
+  }
+
+  .location-bar__cta {
+    width: 100%;
+  }
+
+  .location-bar__cta .btn {
+    flex: 1;
+  }
+
+  .location-bar__manual .city-select {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .location-bar__pin {
+    flex: 1;
+    width: auto;
+  }
+}

@@ -223,6 +223,10 @@ export async function seed({ force = false } = {}) {
     s.gstin,
     Number((s.city.lat + between(-0.06, 0.06)).toFixed(4)),
     Number((s.city.lng + between(-0.06, 0.06)).toFixed(4)),
+    // Seeded coordinates are the supplier's location of record, so they are
+    // marked confirmed. A supplier can later update or clear them from the
+    // studio; only confirmed coordinates appear in nearby search.
+    true,
     s.rating,
     s.reviewCount,
     s.verified,
@@ -235,8 +239,8 @@ export async function seed({ force = false } = {}) {
     'suppliers',
     [
       'company_name', 'description', 'address', 'city', 'state', 'pincode', 'phone', 'email',
-      'website', 'category', 'gstin', 'lat', 'lng', 'rating', 'review_count', 'verified',
-      'verified_at', 'years_in_business', 'delivery_radius_km',
+      'website', 'category', 'gstin', 'lat', 'lng', 'coords_verified', 'rating', 'review_count',
+      'verified', 'verified_at', 'years_in_business', 'delivery_radius_km',
     ],
     supplierRows,
   );

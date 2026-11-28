@@ -23,7 +23,30 @@ process.env.PGLITE_DATA_DIR = process.env.TEST_PGLITE_DATA_DIR || '.data/test-pg
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-only-secret';
 process.env.AUTO_SEED = 'true';
 process.env.CLIENT_ORIGIN = '*';
-delete process.env.DATABASE_URL;
+// Fake (non-secret) Google credentials so the OAuth routes are exercised. The
+// smoke suite swaps the real Google client for an in-process fake, so no request
+// ever reaches Google — these values are never sent anywhere.
+process.env.GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || 'test-google-client-id.apps.googleusercontent.com';
+process.env.GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || 'test-google-client-secret';
+process.env.GOOGLE_CALLBACK_URL = `http://127.0.0.1:${PORT}/api/auth/google/callback`;
+process.env.CLIENT_URL = 'http://localhost:5173';
+// Fake (non-secret) Twilio credentials so the phone-verification routes are
+// exercised. The smoke suite swaps the real Twilio client for an in-process
+// fake, so no SMS is sent and no request reaches Twilio — these values are never
+// transmitted anywhere. Set *before* config.js loads so server/.env cannot
+// restore the real credentials into the test process.
+process.env.TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || 'ACtest0000000000000000000000000000';
+process.env.TWILIO_API_KEY = process.env.TWILIO_API_KEY || 'SKtest0000000000000000000000000000';
+process.env.TWILIO_API_SECRET = process.env.TWILIO_API_SECRET || 'test-twilio-api-secret';
+process.env.TWILIO_VERIFY_SERVICE_SID = process.env.TWILIO_VERIFY_SERVICE_SID || 'VAtest0000000000000000000000000000';
+// Marks that this process also hosts the API, so the smoke suite's in-process
+// Google fake actually reaches the server (see tests/smoke.mjs).
+process.env.BP_INPROCESS_TESTS = '1';
+// Force the isolated PGlite engine. Keep the key *present* (empty) rather than
+// deleting it: config.js imports 'dotenv/config', which would otherwise restore
+// DATABASE_URL from server/.env and silently run the suite against the real
+// database. dotenv does not override an already-present variable.
+process.env.DATABASE_URL = '';
 
 // Start from a clean database so an interrupted previous run cannot leave a
 // half-written PGlite directory behind for the next run.

@@ -7,3 +7,31 @@ dist/
 server/.data/
 coverage/
 .pgdata/
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Nested environment files
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+
+# Local database files
+**/.data/
+
+# Logs
+*.log
+
+# System files
+.DS_Store
+Thumbs.db

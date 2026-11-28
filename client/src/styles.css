@@ -14,4 +14,6 @@
 @import './styles/studio.css';
 @import './styles/admin.css';
 @import './styles/account.css';
+@import './styles/location.css';
+@import './styles/phone.css';
 @import './styles/responsive.css';

@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../context/ToastContext';
 import Logo from '../components/Logo';
+import GoogleButton from '../components/GoogleButton';
+import PhoneVerification from '../components/PhoneVerification';
 import { Field } from '../components/ui';
 import { ArrowRight, BuildingIcon, CheckIcon, CompareIcon, StarIcon } from '../components/Icons';
+import { isValidE164, normalizeE164 } from '../lib/phone';
 
 const strength = (password) => {
   let score = 0;
@@ -15,6 +18,9 @@ const strength = (password) => {
   if (/[^A-Za-z0-9]/.test(password)) score += 1;
   return score;
 };
+
+const homeFor = (role) =>
+  role === 'admin' ? '/admin' : role === 'supplier' ? '/supplier' : '/dashboard';
 
 export default function Register() {
   const { register, user } = useAuth();
@@ -37,9 +43,18 @@ export default function Register() {
   });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  // After the account is created we offer to verify the mobile number entered
+  // during signup, before sending the person to their dashboard. The OTP
+  // endpoints require a session, so this is the earliest point it can happen.
+  const [verifyStep, setVerifyStep] = useState(null);
+  // Set the moment a submit begins so the "already signed in" redirect below can
+  // never fire between `register()` setting the user and this component deciding
+  // whether to show the verification step. Without it, React batching could send
+  // a brand-new user straight to the dashboard and skip verification.
+  const redirectBlocked = useRef(false);
 
   useEffect(() => {
-    if (user) navigate(user.role === 'supplier' ? '/supplier' : '/dashboard', { replace: true });
+    if (user && !redirectBlocked.current) navigate(homeFor(user.role), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -54,6 +69,7 @@ export default function Register() {
       return;
     }
     setSaving(true);
+    redirectBlocked.current = true; // this handler owns navigation from here on
     try {
       const created = await register({
         name: form.name,
@@ -70,12 +86,25 @@ export default function Register() {
           ? 'Supplier account created. Add your first material rate to go live.'
           : 'Account created. Start comparing rates.',
       );
-      navigate(created.role === 'supplier' ? '/supplier' : '/dashboard', { replace: true });
+      // If a valid mobile number was entered, hold the redirect and offer to
+      // verify it. Otherwise go straight to the role home.
+      if (form.phone && isValidE164(form.phone)) {
+        setVerifyStep({ phone: normalizeE164(form.phone), role: created.role });
+        return;
+      }
+      navigate(homeFor(created.role), { replace: true });
     } catch (err) {
+      redirectBlocked.current = false;
       setErrors({ ...(err.details || {}), form: err.message });
     } finally {
       setSaving(false);
     }
+  };
+
+  const finishVerify = () => {
+    const nextRole = verifyStep?.role || user?.role || 'contractor';
+    setVerifyStep(null);
+    navigate(homeFor(nextRole), { replace: true });
   };
 
   const pwScore = strength(form.password);
@@ -120,6 +149,28 @@ export default function Register() {
       </aside>
 
       <main className="auth__main">
+        {verifyStep ? (
+          <div className="auth__card auth__card--wide">
+            <p className="eyebrow">One last step</p>
+            <h2>Verify your mobile number</h2>
+            <p className="auth__verify-lead">
+              We&apos;ll text a 6-digit code to <strong>{verifyStep.phone}</strong>. Verifying now
+              means suppliers know your inquiries are genuine — you can also do this later from your
+              account settings.
+            </p>
+            <PhoneVerification
+              variant="inline"
+              value={verifyStep.phone}
+              verified={false}
+              title="Confirm your number"
+              description="Enter the code from the SMS to finish setting up your account."
+              onVerified={finishVerify}
+            />
+            <button type="button" className="btn btn--ghost btn--block" onClick={finishVerify}>
+              Skip for now
+            </button>
+          </div>
+        ) : (
         <div className="auth__card auth__card--wide">
           <p className="eyebrow">Create account</p>
           <h2>Start with your role</h2>
@@ -270,10 +321,13 @@ export default function Register() {
             </button>
           </form>
 
+          <GoogleButton label="Sign up with Google" />
+
           <p className="auth__switch">
             Already have an account? <Link to="/login">Sign in</Link>
           </p>
         </div>
+        )}
       </main>
     </div>
   );

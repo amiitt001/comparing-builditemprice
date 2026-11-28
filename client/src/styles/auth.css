@@ -158,6 +158,40 @@
   text-decoration: underline;
 }
 
+/* --- Google sign-in ------------------------------------------- */
+
+.auth-oauth {
+  margin-top: 1.35rem;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.05rem;
+  color: var(--muted-2);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.auth-google {
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.auth-google svg {
+  flex: none;
+}
+
 .demo-box {
   margin-top: 1.35rem;
   padding: 0.85rem;

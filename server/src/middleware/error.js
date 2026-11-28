@@ -12,6 +12,15 @@ export const errorHandler = (err, req, res, _next) => {
     });
   }
 
+  // body-parser and similar middleware attach their own 4xx status. Honour it
+  // instead of turning a malformed request into an opaque 500.
+  const status = err.status || err.statusCode;
+  if (Number.isInteger(status) && status >= 400 && status < 500) {
+    return res.status(status).json({
+      error: { message: status === 400 ? 'Malformed request body' : err.message },
+    });
+  }
+
   // Postgres constraint violations we can explain nicely.
   if (['23505', '23514', '23503', '22001'].includes(err.code)) {
     return res.status(400).json({

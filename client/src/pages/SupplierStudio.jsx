@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { del, patch, post } from '../api';
 import { useApi } from '../hooks/useApi';
+import { useGeolocation } from '../hooks/useGeolocation';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -27,6 +28,7 @@ import {
   ChartIcon,
   CheckIcon,
   EditIcon,
+  LocateIcon,
   MailIcon,
   PlusIcon,
   SearchIcon,
@@ -98,6 +100,48 @@ export default function SupplierStudio() {
       deliveryRadiusKm: String(supplier.deliveryRadiusKm ?? 25),
     });
   }, [supplier]);
+
+  const geo = useGeolocation();
+  const [locationBusy, setLocationBusy] = useState(false);
+  const geoHandled = useRef(false);
+
+  const saveSupplierLocation = async (payload, message) => {
+    setLocationBusy(true);
+    try {
+      await patch('/supplier/location', payload);
+      success(message);
+      refetch();
+    } catch (err) {
+      toastError(err.message);
+    } finally {
+      setLocationBusy(false);
+    }
+  };
+
+  // Persist the coordinates once the browser reports them, then clear them from
+  // component state — the supplier's location of record lives in the database.
+  useEffect(() => {
+    if (geo.status !== 'success' || !geo.coords) {
+      geoHandled.current = false;
+      return;
+    }
+    if (geoHandled.current) return;
+    geoHandled.current = true;
+    (async () => {
+      setLocationBusy(true);
+      try {
+        await patch('/supplier/location', { lat: geo.coords.lat, lng: geo.coords.lng });
+        success('Business location saved and confirmed for nearby search.');
+        refetch();
+      } catch (err) {
+        toastError(err.message);
+      } finally {
+        setLocationBusy(false);
+        geo.reset();
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geo.status, geo.coords]);
 
   const categories = useMemo(() => [...new Set(listings.map((l) => l.category))], [listings]);
   const unlisted = useMemo(() => (materials.data || []).filter((m) => !m.listed), [materials.data]);
@@ -767,6 +811,78 @@ export default function SupplierStudio() {
             </form>
 
             <aside className="studio-profile__side">
+              <div className="side-card">
+                <h3>Business location</h3>
+                {supplier?.lat != null && supplier?.lng != null ? (
+                  <>
+                    <p className="muted">
+                      <LocateIcon size={14} /> {Number(supplier.lat).toFixed(4)},{' '}
+                      {Number(supplier.lng).toFixed(4)}
+                    </p>
+                    <p className="muted">
+                      {supplier.city}
+                      {supplier.state ? `, ${supplier.state}` : ''}
+                    </p>
+                    <Badge tone={supplier.coordsVerified ? 'green' : 'amber'} dot>
+                      {supplier.coordsVerified ? 'Confirmed for nearby search' : 'Not yet confirmed'}
+                    </Badge>
+                  </>
+                ) : (
+                  <p className="muted">
+                    No coordinates saved yet. Add them so contractors can find you by distance.
+                  </p>
+                )}
+
+                {supplier?.locationUpdatedAt && (
+                  <p className="muted">Updated {timeAgo(supplier.locationUpdatedAt)}</p>
+                )}
+
+                {geo.error && <p className="field__error">{geo.error}</p>}
+
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => geo.detect()}
+                    disabled={geo.status === 'locating' || locationBusy}
+                  >
+                    <LocateIcon size={15} />
+                    {geo.status === 'locating' ? 'Detecting…' : 'Use my current location'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => saveSupplierLocation({ city: supplier?.city }, 'Location set to your city centre.')}
+                    disabled={!supplier?.city || locationBusy}
+                  >
+                    Use city centre
+                  </button>
+                  {supplier?.lat != null && !supplier?.coordsVerified && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => saveSupplierLocation({ confirm: true }, 'Location confirmed.')}
+                      disabled={locationBusy}
+                    >
+                      Confirm saved
+                    </button>
+                  )}
+                  {(supplier?.lat != null || supplier?.coordsVerified) && (
+                    <button
+                      type="button"
+                      className="btn btn--danger-ghost btn--sm"
+                      onClick={() => saveSupplierLocation({ clear: true }, 'Location removed from nearby search.')}
+                      disabled={locationBusy}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <p className="side-card__note">
+                  Only confirmed coordinates appear in nearby search — we never guess your location.
+                </p>
+              </div>
+
               <div className="side-card side-card--soft">
                 <ShieldIcon size={20} />
                 <h3>Verification checklist</h3>

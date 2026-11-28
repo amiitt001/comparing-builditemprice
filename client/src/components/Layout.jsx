@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useLocation as useGeoLocation } from '../context/LocationContext';
 import Logo from './Logo';
 import CitySelect from './CitySelect';
 import { Avatar } from './ui';
@@ -17,6 +18,7 @@ import {
   ChartIcon,
   UserIcon,
   BuildingIcon,
+  LocateIcon,
 } from './Icons';
 
 function navFor(role) {
@@ -55,6 +57,7 @@ export default function Layout() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+  const { detect: detectLocation, active: locationActive } = useGeoLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuRef = useRef(null);
@@ -78,6 +81,14 @@ export default function Layout() {
     await logout();
     toast('Signed out. See you soon.', 'info');
     navigate('/');
+  };
+
+  // Ask for the location only in response to this click, then open the nearby
+  // view. If detection fails the page shows the error and manual fallbacks.
+  const handleNearby = () => {
+    if (!locationActive) detectLocation();
+    setMobileOpen(false);
+    navigate('/suppliers?nearby=1');
   };
 
   return (
@@ -108,6 +119,16 @@ export default function Layout() {
           </nav>
 
           <div className="site-head__actions">
+            <button
+              type="button"
+              className={`nearby-btn nearby-btn--head${locationActive ? ' is-active' : ''}`}
+              onClick={handleNearby}
+              title="Find suppliers near me"
+            >
+              <LocateIcon size={15} />
+              <span className="nearby-btn__label">Nearby</span>
+            </button>
+
             <CitySelect className="city-select--head" />
 
             {user ? (
@@ -194,6 +215,14 @@ export default function Layout() {
           <div className="mobile-nav">
             <div className="container">
               <CitySelect className="city-select--mobile" />
+              <button
+                type="button"
+                className={`nearby-btn nearby-btn--mobile${locationActive ? ' is-active' : ''}`}
+                onClick={handleNearby}
+              >
+                <LocateIcon size={16} />
+                {locationActive ? 'Nearby suppliers' : 'Find suppliers near me'}
+              </button>
               {links.map((l) => (
                 <NavLink key={l.to} to={l.to} className="mobile-nav__link">
                   {l.label}

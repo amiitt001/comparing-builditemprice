@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError } from '../api';
+import { ApiError, get } from '../api';
 
 /**
  * Small data-fetching hook with loading/error state and manual refetch.
@@ -22,8 +22,7 @@ export function useApi(path, { deps = [], enabled = true } = {}) {
 
     setState((prev) => ({ data: prev.data, loading: true, error: null }));
 
-    import('../api')
-      .then(({ get }) => get(path, { signal: controller.signal }))
+    get(path, { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) setState({ data, loading: false, error: null });
       })

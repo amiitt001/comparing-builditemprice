@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Logo from '../components/Logo';
+import GoogleButton, { googleErrorMessage } from '../components/GoogleButton';
 import { Field } from '../components/ui';
 import { ArrowRight, CheckIcon, ShieldIcon, TrendIcon } from '../components/Icons';
 
@@ -24,6 +25,8 @@ export default function Login() {
   const [saving, setSaving] = useState(false);
 
   const from = location.state?.from;
+  // A failed Google round-trip bounces back here with ?error=<code>.
+  const oauthError = googleErrorMessage(new URLSearchParams(location.search).get('error'));
 
   useEffect(() => {
     if (user) navigate(from || homeFor(user.role), { replace: true });
@@ -78,6 +81,7 @@ export default function Login() {
 
           <form className="form-stack" onSubmit={submit} noValidate>
             {errors.form && <div className="alert alert--error">{errors.form}</div>}
+            {!errors.form && oauthError && <div className="alert alert--error">{oauthError}</div>}
 
             <Field label="Email address" htmlFor="login-email" error={errors.email} required>
               <input
@@ -107,6 +111,8 @@ export default function Login() {
               {saving ? 'Signing in…' : 'Sign in'} {!saving && <ArrowRight size={17} />}
             </button>
           </form>
+
+          <GoogleButton />
 
           <p className="auth__switch">
             New to BuildPrice? <Link to="/register">Create an account</Link>
