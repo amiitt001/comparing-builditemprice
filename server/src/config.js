@@ -15,7 +15,8 @@ dotenv.config({ path: path.join(serverDir, '.env') });
 const bool = (v, fallback = false) =>
   v === undefined ? fallback : ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase());
 
-const isProd = process.env.NODE_ENV === 'production';
+const hostedVercel = ['production', 'preview'].includes(process.env.VERCEL_ENV);
+const isProd = process.env.NODE_ENV === 'production' || hostedVercel;
 
 /**
  * Resolve the session-signing secret.
@@ -78,13 +79,52 @@ function boundedInt(value, fallback, min, max) {
   return Math.min(max, Math.max(min, parsed));
 }
 
+function normalizeOrigin(value) {
+  const trimmed = String(value || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (trimmed === '*' && !isProd) return trimmed;
+  const url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  if (url.hostname.includes('*') || url.username || url.password || url.pathname !== '/' ||
+      url.search || url.hash || (hostedVercel && url.protocol !== 'https:')) {
+    throw new Error('Expected an exact browser origin for CORS or OAuth. Hosted Vercel origins require HTTPS.');
+  }
+  return url.origin;
+}
+
+const vercelOrigins = [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_BRANCH_URL,
+  process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL,
+]
+  .map(normalizeOrigin)
+  .filter((origin) => origin && origin !== '*');
+
+const explicitOrigins = (process.env.CLIENT_ORIGIN || '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const defaultClientOrigins = explicitOrigins.length
+  ? explicitOrigins
+  : vercelOrigins.length
+    ? vercelOrigins
+    : isProd ? [] : ['http://localhost:5173'];
+
+const clientOrigins = [...new Set([...defaultClientOrigins, ...vercelOrigins])];
+
+const canonicalVercelHost =
+  process.env.VERCEL_ENV === 'production'
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+    : process.env.VERCEL_URL;
+
 // SameSite=None is only accepted by browsers on HTTPS responses, so selecting it
 // forces the Secure flag on regardless of how COOKIE_SECURE is configured.
-const cookieSameSite = (process.env.COOKIE_SAME_SITE || (isProd ? 'none' : 'lax')).toLowerCase();
+const cookieSameSite = (process.env.COOKIE_SAME_SITE || (isProd && !hostedVercel ? 'none' : 'lax')).toLowerCase();
 
 export const config = {
   env: process.env.NODE_ENV || 'development',
   isProd,
+  isVercel: Boolean(process.env.VERCEL),
   port: Number(process.env.PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || '',
   // TLS is mandatory in production. Local development may opt out to reach a
@@ -109,19 +149,17 @@ export const config = {
   // the callback path so it is only ever sent to the endpoint that consumes it.
   oauthCookieName: 'bp_oauth',
   cookieSameSite,
-  cookieSecure: cookieSameSite === 'none' ? true : bool(process.env.COOKIE_SECURE, isProd),
-  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  cookieSecure: isProd || cookieSameSite === 'none' || bool(process.env.COOKIE_SECURE),
+  clientOrigins,
   // Canonical browser origin the API redirects back to after an OAuth round-trip.
-  // Never `*` (which is meaningless as a redirect target); fall back to the dev
-  // origin when only a wildcard CORS origin is configured.
+  // Never `*` (which is meaningless as a redirect target); fall back to Vercel's
+  // deployment origin when hosted on Vercel, or the dev origin locally.
   clientUrl: (() => {
-    const first = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '')
-      .split(',')[0]
-      .trim();
-    return !first || first === '*' ? 'http://localhost:5173' : first;
+    const first = normalizeOrigin(
+      (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '').split(',')[0],
+    );
+    if (first && first !== '*') return first;
+    return normalizeOrigin(canonicalVercelHost) || (isProd ? '' : 'http://localhost:5173');
   })(),
   // Google OAuth 2.0 / OpenID Connect. Values are read from the environment and
   // never logged or returned to clients; `google` routes are only enabled when

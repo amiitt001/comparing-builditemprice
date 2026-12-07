@@ -119,6 +119,7 @@ await check('health endpoint reports a database', async () => {
   const r = await call('/api/health');
   expect(r.status === 200, `status ${r.status}`);
   expect(r.body.data.status === 'ok', 'not ok');
+  expect(r.headers.get('cache-control') === 'private, no-store', 'unexpected API cache policy');
 });
 
 await check('meta returns categories, cities and stats', async () => {

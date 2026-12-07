@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { config } from '../config.js';
+import { SUPABASE_PROD_CA_2021 } from './supabaseCa.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
@@ -14,13 +15,29 @@ const SERVER_DIR = path.resolve(__dirname, '..', '..');
  * enabled. `DATABASE_SSL_CA` may contain a PEM certificate or a path to one when
  * the provider's CA is not trusted by the host's system store.
  */
-export function postgresSslOptions() {
+export function postgresSslOptions(configuredCa = config.databaseSslCa) {
   if (!config.databaseSsl) return undefined;
-  const configured = config.databaseSslCa.trim();
+  const configured = String(configuredCa || '').trim();
   if (!configured) return { rejectUnauthorized: true };
-  const pem = configured.includes('-----BEGIN CERTIFICATE-----')
-    ? configured.replace(/\\n/g, '\n')
-    : readFileSync(path.resolve(SERVER_DIR, configured), 'utf8');
+  let pem;
+  if (configured.includes('-----BEGIN CERTIFICATE-----')) {
+    pem = configured.replace(/\\n/g, '\n');
+  } else {
+    const serverRelative = path.resolve(SERVER_DIR, configured);
+    const rootRelative = path.resolve(SERVER_DIR, '..', configured);
+    const caPath = existsSync(serverRelative)
+      ? serverRelative
+      : existsSync(rootRelative)
+        ? rootRelative
+        : null;
+    if (caPath) {
+      pem = readFileSync(caPath, 'utf8');
+    } else if (path.basename(configured) === 'supabase-prod-ca-2021.crt') {
+      pem = SUPABASE_PROD_CA_2021;
+    } else {
+      pem = readFileSync(serverRelative, 'utf8');
+    }
+  }
   return { rejectUnauthorized: true, ca: pem };
 }
 
@@ -64,7 +81,8 @@ if (config.databaseUrl) {
   const pool = new pg.Pool({
     connectionString: postgresConnectionString(),
     ssl: postgresSslOptions(),
-    max: Number(process.env.PG_POOL_MAX || 10),
+    max: Number(process.env.PG_POOL_MAX || (config.isVercel ? 3 : 10)),
+    connectionTimeoutMillis: 10_000,
   });
   pool.on('error', (err) => console.error('[db] idle client error:', err.message));
 
@@ -75,6 +93,20 @@ if (config.databaseUrl) {
     },
     async exec(sql) {
       await pool.query(sql);
+    },
+    async transaction(fn) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const result = await fn((text, params = []) => client.query(text, params));
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
     },
     async close() {
       await pool.end();
@@ -127,6 +159,7 @@ export const db = {
 
   /** Run a set of statements inside a transaction. Callback receives a query fn. */
   async transaction(fn) {
+    if (engine.transaction) return engine.transaction(fn);
     await engine.exec('BEGIN');
     try {
       const result = await fn(engine.query);

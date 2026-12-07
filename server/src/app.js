@@ -63,6 +63,10 @@ app.use(express.json({ limit: '200kb' }));
 app.use(cookieParser());
 // Authentication and CSRF only matter for API traffic; scoping them to /api keeps
 // static SPA assets from triggering a session lookup per file.
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 app.use('/api', attachUser);
 app.use('/api', ensureCsrfCookie);
 
@@ -133,8 +137,9 @@ app.use('/api/meta', metaRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 // Serve the built SPA when it exists (single-service deployments: Render, Railway…).
+// On Vercel, static assets and SPA rewrites are served directly by Vercel's CDN.
 const clientDist = path.resolve(__dirname, '../../client/dist');
-if (existsSync(clientDist)) {
+if (!config.isVercel && existsSync(clientDist)) {
   app.use(express.static(clientDist, { maxAge: '1h', index: false }));
   app.get(/^(?!\/api).*/, (_req, res) => {
     res.sendFile(path.join(clientDist, 'index.html'));

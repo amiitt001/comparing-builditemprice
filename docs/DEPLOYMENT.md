@@ -144,34 +144,34 @@ Use the same contract:
 - Ensure the platform forwards `PORT` (the server reads `process.env.PORT`).
 - Use a persistent volume only if you intentionally run PGlite; managed Postgres is preferred.
 
-### 3.2 One-project Vercel deployment (recommended Vercel topology)
+### 3.2 One-project Vercel deployment (Services topology)
 
-The repository root is the Vercel project. Vercel builds the Vite SPA from `client/` and deploys
-the Express app as a single Serverless Function at `api/index.js`; `/api/*` is rewritten to it and
-all other paths fall back to `client/dist/index.html`. Do not set the project root to `client/` or
-`server/` — the root `vercel.json` is authoritative.
+The repository root is the Vercel project using **Vercel Services** (`services` in `vercel.json`):
+- `client` (`root: "client"`, `framework: "vite"`, with a service-scoped SPA fallback in the root configuration)
+- `server` (`root: "server"`, `framework: "express"`, `entrypoint: "src/app.js"`)
+
+Top-level `rewrites` route `/api` and `/api/(.*)` to `server` and `/(.*)` to `client`. Do not set the project
+root to `client/` or `server/` — the root `vercel.json` is authoritative.
 
 Project settings:
 
 | Setting | Value |
 | --- | --- |
-| Framework Preset | Other |
-| Root Directory | repository root |
-| Install Command | `npm install` |
-| Build Command | `npm run build` |
-| Output Directory | `client/dist` |
-| Node.js Version | 20.x |
+| Application Preset | Services |
+| Root Directory | repository root (`./`) |
+| Node.js Version | 22.x |
 
-Environment variables (Production and Preview; backend values only, no `VITE_` prefix):
-`DATABASE_URL`, `DATABASE_SSL=true`, `JWT_SECRET`, `CLIENT_ORIGIN=https://<vercel-domain>`,
-`CLIENT_URL=https://<vercel-domain>`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`GOOGLE_CALLBACK_URL=https://<vercel-domain>/api/auth/google/callback`,
-`TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `TWILIO_VERIFY_SERVICE_SID`.
-Optional: `DATABASE_SSL_CA`, `PG_POOL_MAX`, `JWT_EXPIRES_IN`, `OTP_*`. Keep `AUTO_SEED` unset/false.
+Use separate managed PostgreSQL databases and random signing keys for Preview and
+Production. Set `DATABASE_URL`, `DATABASE_SSL=true` and `JWT_SECRET` in each environment.
+When required by your database provider, set `DATABASE_SSL_CA` to PEM text or the
+bundled `certs/supabase-prod-ca-2021.crt`. Keep `AUTO_SEED` disabled.
 
-Because the SPA and API share one origin, leave `VITE_API_URL` empty. If it is set, the browser
-calls that origin instead, which defeats the single-project setup. Never put backend secrets in
-`VITE_*` variables.
+Leave `VITE_API_URL` empty for same-origin requests. Configure exact HTTPS
+`CLIENT_ORIGIN` and `CLIENT_URL` values if using a custom domain. Vercel's
+deployment and branch URLs are accepted automatically. The production domain is
+automatically added only in Production. Session cookies default to Lax and Secure.
+Set Google OAuth and Twilio Verify credentials only when enabling those features.
+Keep all database and provider credentials out of `VITE_*` variables.
 
 Apply the schema once before the first deployment (or immediately after provisioning the database).
 Run it from a shell with the production `DATABASE_URL` and `DATABASE_SSL=true` loaded (for example

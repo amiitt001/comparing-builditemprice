@@ -17,7 +17,10 @@ const BASE = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const API = process.env.BROWSER_API_URL || 'http://localhost:4000';
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const executablePath = process.env.BROWSER_EXECUTABLE || (existsSync(EDGE) ? EDGE : CHROME);
+const executablePath = process.env.BROWSER_EXECUTABLE || [
+  EDGE, CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((candidate) => existsSync(candidate));
 
 const results = { pass: 0, fail: 0, failures: [] };
 const telemetry = { consoleErrors: [], pageErrors: [], badResponses: [] };
@@ -68,6 +71,10 @@ async function go(path) {
 
 async function login(email, password) {
   await go('/login');
+  await submitLogin(email, password);
+}
+
+async function submitLogin(email, password) {
   await page.locator('#login-email').fill(email);
   await page.locator('#login-password').fill(password);
   await page.getByRole('button', { name: /^Sign in/ }).click();
@@ -201,7 +208,7 @@ try {
   await check('auth: sign-in preserves a hash deep link', async () => {
     await go('/dashboard#saved');
     await page.waitForURL((url) => url.pathname === '/login', { timeout: 12000 });
-    await login('contractor@buildprice.in', 'Demo@12345');
+    await submitLogin('contractor@buildprice.in', 'Demo@12345');
     await page.waitForURL((url) => url.pathname === '/dashboard' && url.hash === '#saved', { timeout: 15000 });
     const saved = page.locator('#saved');
     await saved.waitFor({ state: 'visible', timeout: 15000 });
