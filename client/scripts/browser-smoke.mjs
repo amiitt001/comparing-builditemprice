@@ -120,6 +120,14 @@ try {
     assert(!selected, `shared city selector still set to ${selected}`);
   });
 
+  await check('guest: header city picker overrides a URL city filter', async () => {
+    await go('/materials?city=Mumbai');
+    await page.locator('#header-city').selectOption('Bengaluru');
+    await page.waitForURL(/city=Bengaluru/, { timeout: 12000 });
+    await page.waitForTimeout(500);
+    assert((await page.locator('main .mcard').count()) > 0, 'city switch left an empty catalogue');
+  });
+
   await check('guest: material comparison page renders', async () => {
     await go(`/materials/${slug}`);
     const body = await page.locator('main').innerText();
@@ -176,10 +184,31 @@ try {
     assert(before !== after, `bookmark label unchanged: ${before}`);
   });
 
+  await check('contractor: dashboard PIN search navigates to filtered suppliers', async () => {
+    await go('/dashboard');
+    await page.getByLabel('PIN code').fill('560001');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await page.waitForURL(/pincode=560001/, { timeout: 12000 });
+    assert((await page.getByText(/PIN 560001/).count()) > 0, 'PIN filter chip is missing');
+  });
+
   await check('auth: UI sign out clears the session', async () => {
     await logout();
     await go('/dashboard');
     await page.waitForURL((url) => url.pathname === '/login', { timeout: 12000 });
+  });
+
+  await check('auth: sign-in preserves a hash deep link', async () => {
+    await go('/dashboard#saved');
+    await page.waitForURL((url) => url.pathname === '/login', { timeout: 12000 });
+    await login('contractor@buildprice.in', 'Demo@12345');
+    await page.waitForURL((url) => url.pathname === '/dashboard' && url.hash === '#saved', { timeout: 15000 });
+    const saved = page.locator('#saved');
+    await saved.waitFor({ state: 'visible', timeout: 15000 });
+    await page.waitForTimeout(1200);
+    const top = await saved.evaluate((el) => el.getBoundingClientRect().top);
+    assert(top < 500, `saved section was not scrolled into view (top=${Math.round(top)})`);
+    await logout();
   });
 
   await check('auth: supplier signs in and the studio loads', async () => {

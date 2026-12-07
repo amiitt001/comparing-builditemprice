@@ -123,8 +123,10 @@ export const CONTRACTOR_NAMES = [
   'Deepak Patil',
 ];
 
+// Development/test demo logins. Passwords are not stored here: `seed.js` uses
+// the explicit, non-default SEED_PASSWORD value supplied by the operator. No
+// administrator account is seeded — use scripts/bootstrap-admin.mjs instead.
 export const SEED_ACCOUNTS = {
-  admin: { email: 'admin@buildprice.in', password: 'Admin@12345', name: 'Ananya Rao' },
-  contractor: { email: 'contractor@buildprice.in', password: 'Demo@12345', name: 'Ravi Kumar' },
-  supplier: { email: 'supplier@buildprice.in', password: 'Demo@12345', name: 'Suresh Gowda' },
+  contractor: { email: 'contractor@buildprice.in', name: 'Ravi Kumar' },
+  supplier: { email: 'supplier@buildprice.in', name: 'Suresh Gowda' },
 };

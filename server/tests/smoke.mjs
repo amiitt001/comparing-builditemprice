@@ -82,6 +82,32 @@ function expect(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+/**
+ * Login responses intentionally no longer expose JWTs. The in-process suite
+ * mints a bearer token directly from the test database so the bearer-compat and
+ * CSRF-exemption paths can still be exercised.
+ */
+async function mintToken(email) {
+  if (process.env.BP_INPROCESS_TESTS !== '1') {
+    throw new Error('mintToken is only available in the in-process test runner');
+  }
+  const { db } = await import('../src/db/index.js');
+  const row = await db.one(
+    'SELECT id, role, session_version FROM users WHERE lower(email) = lower($1)',
+    [email],
+  );
+  if (!row) throw new Error(`Cannot mint a token: no user ${email}`);
+  return jwt.sign(
+    { sub: String(row.id), role: row.role, ver: Number(row.session_version ?? 0) },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: '7d',
+      issuer: process.env.JWT_ISSUER || 'buildprice',
+      algorithm: 'HS256',
+    },
+  );
+}
+
 console.log(`\nBuildPrice smoke test → ${BASE}\n`);
 
 let token;
@@ -144,7 +170,8 @@ await check('contractor can sign in', async () => {
     body: { email: 'contractor@buildprice.in', password: 'Demo@12345' },
   });
   expect(r.status === 200, `status ${r.status}: ${r.text.slice(0, 120)}`);
-  token = r.body.data.token;
+  expect(!r.body.data.token, 'login response must not expose a JWT');
+  token = await mintToken('contractor@buildprice.in');
   contractorId = r.body.data.user.id;
   expect(Boolean(token), 'no token');
 });
@@ -336,7 +363,7 @@ await check('supplier dashboard exposes catalogue management', async () => {
     body: { email: 'supplier@buildprice.in', password: 'Demo@12345' },
   });
   expect(login.status === 200, `login status ${login.status}`);
-  const supToken = login.body.data.token;
+  const supToken = await mintToken('supplier@buildprice.in');
 
   const dash = await call('/api/supplier/dashboard', { token: supToken });
   expect(dash.status === 200, `dashboard status ${dash.status}: ${dash.text.slice(0, 160)}`);
@@ -364,7 +391,7 @@ await check('admin overview aggregates KPIs', async () => {
     body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
   });
   expect(login.status === 200, `login status ${login.status}`);
-  const adminToken = login.body.data.token;
+  const adminToken = await mintToken('admin@buildprice.in');
 
   const overview = await call('/api/admin/overview', { token: adminToken });
   expect(overview.status === 200, `status ${overview.status}`);
@@ -378,15 +405,54 @@ await check('admin overview aggregates KPIs', async () => {
   expect(empty.status === 403, `contractor got ${empty.status}`);
 });
 
+await check('a bootstrapped admin must change the one-time password before admin APIs', async () => {
+  if (process.env.BP_INPROCESS_TESTS !== '1') {
+    console.log('  skip bootstrap-password check (external server)');
+    return;
+  }
+  const { db } = await import('../src/db/index.js');
+  const { hashPassword } = await import('../src/lib/password.js');
+  const email = `bootstrap${Date.now()}@example.in`;
+  const currentPassword = 'Bootpass123';
+  const newPassword = 'Bootpass456';
+  const created = await db.one(
+    `INSERT INTO users (name, email, password_hash, role, must_change_password, status)
+     VALUES ('Bootstrap Admin', $1, $2, 'admin', true, 'active')
+     RETURNING id`,
+    [email, await hashPassword(currentPassword)],
+  );
+
+  const blockedToken = await mintToken(email);
+  const blocked = await call('/api/admin/overview', { token: blockedToken });
+  expect(blocked.status === 403, `admin API before password change gave ${blocked.status}`);
+
+  const me = await call('/api/auth/me', { token: blockedToken });
+  expect(me.status === 200, `me before change gave ${me.status}`);
+  expect(me.body.data.user.mustChangePassword === true, 'forced-change flag not exposed');
+
+  const changed = await call('/api/auth/password', {
+    method: 'PATCH',
+    token: blockedToken,
+    body: { currentPassword, newPassword },
+  });
+  expect(changed.status === 200, `password change gave ${changed.status}: ${changed.text.slice(0, 160)}`);
+
+  const allowed = await call('/api/admin/overview', { token: await mintToken(email) });
+  expect(allowed.status === 200, `admin API after password change gave ${allowed.status}`);
+
+  await db.query('DELETE FROM users WHERE id = $1', [created.id]);
+});
+
 await check('admin price updates rejects invalid limits without a 500', async () => {
   const login = await call('/api/auth/login', {
     method: 'POST',
     body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
   });
   expect(login.status === 200, `login ${login.status}`);
+  const adminToken = await mintToken('admin@buildprice.in');
   for (const limit of [-1, 0, 'abc', '']) {
     const r = await call(`/api/admin/price-updates?limit=${encodeURIComponent(limit)}`, {
-      token: login.body.data.token,
+      token: adminToken,
     });
     expect(r.status === 200, `limit=${limit}: status ${r.status}`);
   }
@@ -421,8 +487,107 @@ await check('registration creates a contractor session', async () => {
     },
   });
   expect(r.status === 201, `status ${r.status}: ${r.text.slice(0, 160)}`);
-  expect(r.body.data.token, 'no token');
+  expect(!r.body.data.token, 'registration response must not expose a JWT');
+  expect(
+    r.setCookie.some((cookie) => cookie.startsWith('bp_session=')),
+    'registration did not set a session cookie',
+  );
   expect(r.body.data.user.role === 'contractor', 'wrong role');
+});
+
+await check('registration rejects an invalid phone with a field-level message', async () => {
+  const r = await call('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Bad Phone',
+      email: `badphone${Date.now()}@example.in`,
+      password: 'Testpass123',
+      role: 'contractor',
+      city: 'Pune',
+      phone: 'abcdefghij',
+    },
+  });
+  expect(r.status === 400, `status ${r.status}: ${r.text.slice(0, 160)}`);
+  expect(r.body.error.details.phone, 'no phone field message');
+});
+
+await check('registration reports missing/invalid required fields', async () => {
+  const r = await call('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'A', email: 'not-an-email', password: 'short', role: 'contractor' },
+  });
+  expect(r.status === 400, `status ${r.status}`);
+  for (const field of ['name', 'email', 'password', 'city']) {
+    expect(r.body.error.details[field], `no message for ${field}`);
+  }
+});
+
+await check('registration rejects a city outside the available city list', async () => {
+  const r = await call('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Wrong City',
+      email: `wrongcity${Date.now()}@example.in`,
+      password: 'Testpass123',
+      role: 'contractor',
+      city: 'Not A Real City',
+    },
+  });
+  expect(r.status === 400, `status ${r.status}`);
+  expect(r.body.error.details.city, 'no city field message');
+});
+
+await check('supplier registration persists city, phone and login works', async () => {
+  const email = `supplier${Date.now()}@example.in`;
+  const registered = await call('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'New Supplier',
+      email,
+      password: 'Testpass123',
+      role: 'supplier',
+      city: 'Jaipur',
+      phone: '98765 43210',
+      companyName: 'Test Supply Co',
+      gstin: '29ABCDE1234F1Z5',
+    },
+  });
+  expect(registered.status === 201, `register ${registered.status}: ${registered.text.slice(0, 160)}`);
+  expect(registered.body.data.user.supplierId, 'no supplier profile created');
+  expect(registered.body.data.user.city === 'Jaipur', 'selected city not persisted');
+  expect(registered.body.data.user.phone === '+919876543210', 'phone not normalised');
+
+  const login = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email, password: 'Testpass123' },
+  });
+  expect(login.status === 200, `login ${login.status}: ${login.text.slice(0, 160)}`);
+  const me = await call('/api/auth/me', { token: await mintToken(email) });
+  expect(me.status === 200, `me ${me.status}`);
+  expect(me.body.data.user.city === 'Jaipur', 'persisted city not returned by me');
+
+  const duplicate = await call('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Duplicate Supplier',
+      email: email.toUpperCase(),
+      password: 'Testpass123',
+      role: 'contractor',
+      city: 'Jaipur',
+    },
+  });
+  expect(duplicate.status === 409, `duplicate ${duplicate.status}: ${duplicate.text.slice(0, 160)}`);
+  expect(/already exists/i.test(duplicate.body.error.message), 'duplicate message not helpful');
+});
+
+await check('cities endpoint serves real city data for dropdowns', async () => {
+  const r = await call('/api/meta/cities');
+  expect(r.status === 200, `status ${r.status}`);
+  expect(r.body.data.cities.length >= 10, 'expected the real city catalogue');
+  expect(
+    r.body.data.cities.every((c) => c.city && c.state),
+    'city rows are missing labels',
+  );
 });
 
 // ---------------------------------------------------------------- nearby
@@ -524,7 +689,7 @@ await check('supplier can confirm, clear and restore coordinates', async () => {
     body: { email: 'supplier@buildprice.in', password: 'Demo@12345' },
   });
   expect(login.status === 200, `login status ${login.status}`);
-  const supToken = login.body.data.token;
+  const supToken = await mintToken('supplier@buildprice.in');
 
   const dash = await call('/api/supplier/dashboard', { token: supToken });
   const supplierId = dash.body.data.supplier.id;
@@ -563,6 +728,48 @@ await check('supplier can confirm, clear and restore coordinates', async () => {
 
   const back = await call(`/api/suppliers/nearby?lat=${BLR.lat}&lng=${BLR.lng}&radiusKm=50&limit=48`);
   expect(back.body.data.some((s) => s.id === supplierId), 'supplier did not return after restore');
+});
+
+await check('regression: changing a supplier city un-verifies the replaced coordinates', async () => {
+  const login = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'supplier@buildprice.in', password: 'Demo@12345' },
+  });
+  expect(login.status === 200, `login status ${login.status}`);
+  const supToken = await mintToken('supplier@buildprice.in');
+  const dash = await call('/api/supplier/dashboard', { token: supToken });
+  const companyName = dash.body.data.supplier.companyName;
+
+  const invalid = await call('/api/supplier/profile', {
+    method: 'PATCH',
+    token: supToken,
+    body: { companyName, city: 'Nowhere' },
+  });
+  expect(invalid.status === 400, `unknown city gave ${invalid.status}`);
+
+  const moved = await call('/api/supplier/profile', {
+    method: 'PATCH',
+    token: supToken,
+    body: { companyName, city: 'Mumbai' },
+  });
+  expect(moved.status === 200, `city change gave ${moved.status}`);
+  const location = await call('/api/supplier/location', { token: supToken });
+  expect(location.body.data.location.city === 'Mumbai', 'city was not changed');
+  expect(location.body.data.location.coordsVerified === false, 'centroid stayed verified after a city change');
+
+  // Restore the seeded city and re-confirm so later checks see the original data.
+  await call('/api/supplier/profile', {
+    method: 'PATCH',
+    token: supToken,
+    body: { companyName, city: 'Bengaluru' },
+  });
+  const restored = await call('/api/supplier/location', {
+    method: 'PATCH',
+    token: supToken,
+    body: { city: 'Bengaluru' },
+  });
+  expect(restored.status === 200, `restore status ${restored.status}`);
+  expect(restored.body.data.location.coordsVerified === true, 'restore did not re-verify');
 });
 
 // ------------------------------------- cookie session, CSRF & token security
@@ -668,7 +875,9 @@ await check('the supplier portal rejects admins with a clean 403', async () => {
     body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
   });
   expect(login.status === 200, `admin login ${login.status}`);
-  const r = await call('/api/supplier/dashboard', { token: login.body.data.token });
+  const r = await call('/api/supplier/dashboard', {
+    token: await mintToken('admin@buildprice.in'),
+  });
   expect(r.status === 403, `status ${r.status}`);
 });
 
@@ -677,7 +886,7 @@ await check('the admin user list exposes pagination metadata', async () => {
     method: 'POST',
     body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
   });
-  const adminToken = login.body.data.token;
+  const adminToken = await mintToken('admin@buildprice.in');
 
   const page = await call('/api/admin/users?page=1&limit=2', { token: adminToken });
   expect(page.status === 200, `status ${page.status}`);
@@ -702,7 +911,7 @@ await check('admin material CRUD validates input and manages the catalogue', asy
     method: 'POST',
     body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
   });
-  const adminToken = login.body.data.token;
+  const adminToken = await mintToken('admin@buildprice.in');
   const name = `Smoke Material ${Date.now()}`;
 
   const invalid = await call('/api/admin/materials', {
@@ -756,7 +965,7 @@ await check('deleting a material that is in use requires an explicit force', asy
     method: 'POST',
     body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
   });
-  const adminToken = login.body.data.token;
+  const adminToken = await mintToken('admin@buildprice.in');
   const list = await call('/api/admin/materials?limit=100', { token: adminToken });
   const used = list.body.data.find((m) => m.listings > 0);
   expect(Boolean(used), 'no in-use material found in the seed');
@@ -1039,19 +1248,43 @@ const { db } = await import('../src/db/index.js');
 
 const TRIAL_UNVERIFIED = '+919000000000';
 const EXPIRED_NUMBER = '+919000000001';
+const MISSING_VERIFY_RESOURCE = '+919000000002';
+const RATE_LIMITED_NUMBER = '+919000000003';
+const INVALID_MOBILE_NUMBER = '+919000000004';
 const TEST_CODE = '123456';
 
 const issuedCodes = new Map();
+const sendCalls = [];
 let sidCounter = 0;
 const fakeTwilio = {
   verify: {
     v2: {
       services: () => ({
         verifications: {
-          async create({ to, channel }) {
+          async create(args) {
+            const { to, channel } = args;
+            sendCalls.push({ ...args });
             if (to === TRIAL_UNVERIFIED) {
               const err = new Error('Trial accounts may only send to verified numbers.');
               err.code = 21608;
+              err.status = 400;
+              throw err;
+            }
+            if (to === MISSING_VERIFY_RESOURCE) {
+              const err = new Error('The requested resource was not found.');
+              err.code = 20404;
+              err.status = 404;
+              throw err;
+            }
+            if (to === RATE_LIMITED_NUMBER) {
+              const err = new Error('Verification delivery attempt rate limit exceeded');
+              err.code = 60410;
+              err.status = 429;
+              throw err;
+            }
+            if (to === INVALID_MOBILE_NUMBER) {
+              const err = new Error('To is not a valid mobile number');
+              err.code = 21614;
               err.status = 400;
               throw err;
             }
@@ -1094,7 +1327,7 @@ const phoneReg = await call('/api/auth/register', {
   },
 });
 expect(phoneReg.status === 201, `register ${phoneReg.status}: ${phoneReg.text.slice(0, 160)}`);
-const phoneToken = phoneReg.body.data.token;
+const phoneToken = await mintToken(phoneEmail);
 const phoneUserId = phoneReg.body.data.user.id;
 
 await check('phone: status reports unverified for a fresh account', async () => {
@@ -1105,7 +1338,7 @@ await check('phone: status reports unverified for a fresh account', async () => 
 });
 
 await check('phone: sending a code normalises the number and leaks no OTP', async () => {
-  __resetPhoneGuardForTests();
+  await __resetPhoneGuardForTests();
   const r = await call('/api/auth/phone/send-otp', {
     method: 'POST',
     token: phoneToken,
@@ -1114,7 +1347,14 @@ await check('phone: sending a code normalises the number and leaks no OTP', asyn
   expect(r.status === 200, `status ${r.status}: ${r.text.slice(0, 160)}`);
   expect(r.body.data.phone === '+919876500001', `normalised to ${r.body.data.phone}`);
   expect(r.body.data.channel === 'sms', 'channel is not sms');
-  expect(typeof r.body.data.resendAfterSeconds === 'number', 'no resend cooldown returned');
+  expect(r.body.data.expiresInSeconds === 300, `expiry was ${r.body.data.expiresInSeconds}s, expected 300s`);
+  expect(r.body.data.resendAfterSeconds === 30, `cooldown was ${r.body.data.resendAfterSeconds}s, expected 30s`);
+  expect(r.body.data.maxVerifyAttempts === 5, `attempt cap was ${r.body.data.maxVerifyAttempts}`);
+  // Regression (Twilio 60204 "Custom friendly name not allowed"): never send
+  // customFriendlyName; use the Verify service's configured name/template.
+  expect(!('customFriendlyName' in (sendCalls.at(-1) || {})), 'customFriendlyName must not be sent to Twilio Verify');
+  expect(sendCalls.at(-1)?.to === '+919876500001', 'verification was not sent to the normalised number');
+  expect(sendCalls.at(-1)?.channel === 'sms', 'verification was not sent by SMS');
   expect(!r.text.includes(TEST_CODE), 'response body leaked the OTP');
   const keys = Object.keys(r.body.data).join(',');
   expect(!/otp|code/i.test(keys), `response exposes a code field: ${keys}`);
@@ -1144,7 +1384,7 @@ await check('phone: an unverified account cannot submit an inquiry', async () =>
 });
 
 await check('phone: the correct code verifies and updates the account', async () => {
-  __resetPhoneGuardForTests();
+  await __resetPhoneGuardForTests();
   const send = await call('/api/auth/phone/send-otp', {
     method: 'POST',
     token: phoneToken,
@@ -1186,7 +1426,7 @@ await check('phone: a partial profile edit preserves the verified number', async
 });
 
 await check('phone: an incorrect code is rejected without touching the account', async () => {
-  __resetPhoneGuardForTests();
+  await __resetPhoneGuardForTests();
   await call('/api/auth/phone/send-otp', {
     method: 'POST',
     token: phoneToken,
@@ -1208,7 +1448,7 @@ await check('phone: an incorrect code is rejected without touching the account',
 });
 
 await check('phone: an expired code is reported clearly', async () => {
-  __resetPhoneGuardForTests();
+  await __resetPhoneGuardForTests();
   await call('/api/auth/phone/send-otp', {
     method: 'POST',
     token: phoneToken,
@@ -1223,8 +1463,57 @@ await check('phone: an expired code is reported clearly', async () => {
   expect(/expired/i.test(r.body.error.message), `message: ${r.body.error.message}`);
 });
 
+await check('phone: a code older than five minutes is rejected locally', async () => {
+  await __resetPhoneGuardForTests();
+  const number = '+919876500010';
+  const send = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: number },
+  });
+  expect(send.status === 200, `send ${send.status}`);
+  // Age the request beyond BuildPrice's 5-minute policy without waiting.
+  await db.query(
+    "UPDATE phone_otp_requests SET sent_at = now() - interval '6 minutes' WHERE phone = $1",
+    [number],
+  );
+  const r = await call('/api/auth/phone/verify-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: number, code: TEST_CODE },
+  });
+  expect(r.status === 400, `status ${r.status}`);
+  expect(/expired/i.test(r.body.error.message), `message: ${r.body.error.message}`);
+});
+
+await check('phone: a consumed code cannot be used a second time', async () => {
+  await __resetPhoneGuardForTests();
+  const number = '+919876500011';
+  const send = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: number },
+  });
+  expect(send.status === 200, `send ${send.status}`);
+  const first = await call('/api/auth/phone/verify-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: number, code: TEST_CODE },
+  });
+  expect(first.status === 200, `first verify ${first.status}`);
+  const second = await call('/api/auth/phone/verify-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: number, code: TEST_CODE },
+  });
+  expect(second.status === 400, `reuse gave ${second.status}`);
+  expect(/already been used/i.test(second.body.error.message), `message: ${second.body.error.message}`);
+  const status = await call('/api/auth/phone/status', { token: phoneToken });
+  expect(status.body.data.phone === number, 'phone state changed after a rejected reuse');
+});
+
 await check('phone: resending too soon is blocked by the cooldown', async () => {
-  __resetPhoneGuardForTests();
+  await __resetPhoneGuardForTests();
   const first = await call('/api/auth/phone/send-otp', {
     method: 'POST',
     token: phoneToken,
@@ -1240,8 +1529,48 @@ await check('phone: resending too soon is blocked by the cooldown', async () => 
   expect(second.body.error.details && second.body.error.details.retryAfterSeconds > 0, 'no retryAfterSeconds');
 });
 
+await check('phone: switching numbers does not bypass the cooldown', async () => {
+  await __resetPhoneGuardForTests();
+  const first = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: '+919876500012' },
+  });
+  expect(first.status === 200, `first send ${first.status}`);
+  const second = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: '+919876500013' },
+  });
+  expect(second.status === 429, `different number gave ${second.status}`);
+});
+
+await check('phone: the hourly cap counts every resend', async () => {
+  await __resetPhoneGuardForTests();
+  const number = '+919876500014';
+  for (let i = 0; i < 8; i += 1) {
+    const r = await call('/api/auth/phone/send-otp', {
+      method: 'POST',
+      token: phoneToken,
+      body: { phone: number },
+    });
+    expect(r.status === 200, `send ${i + 1} gave ${r.status}`);
+    // Age the send log just past the cooldown without leaving the hourly window.
+    await db.query(
+      "UPDATE phone_otp_send_log SET sent_at = now() - interval '31 seconds' WHERE phone = $1",
+      [number],
+    );
+  }
+  const ninth = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: number },
+  });
+  expect(ninth.status === 429, `ninth send gave ${ninth.status}`);
+});
+
 await check('phone: an invalid number is rejected with a field error', async () => {
-  __resetPhoneGuardForTests();
+  await __resetPhoneGuardForTests();
   const cases = ['12345', 'abcdefghij', '+91 58765 43210', '+1 999'];
   for (const phone of cases) {
     const r = await call('/api/auth/phone/send-otp', {
@@ -1254,36 +1583,118 @@ await check('phone: an invalid number is rejected with a field error', async () 
   }
 });
 
-await check('phone: a trial restriction surfaces a meaningful error', async () => {
-  __resetPhoneGuardForTests();
+await check('phone: a trial restriction surfaces Verify-specific guidance', async () => {
+  await __resetPhoneGuardForTests();
+  const r = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: TRIAL_UNVERIFIED },
+  });
+  const message = r.body?.error?.message || '';
+  expect(r.status === 400, `status ${r.status}`);
+  expect(/Twilio Verify trial/i.test(message), `message: ${message}`);
+  expect(/verified recipient/i.test(message), `message: ${message}`);
+  expect(/Try out Verify/i.test(message), `message: ${message}`);
+  expect(!r.text.includes(TEST_CODE), 'response leaked a code');
+  expect(!r.text.includes('21608'), 'response leaked the provider error code');
+});
+
+await check('phone: a rejected trial send has no database side effects', async () => {
+  await __resetPhoneGuardForTests();
+  const beforeUser = await db.one('SELECT phone, phone_verified_at FROM users WHERE id = $1', [phoneUserId]);
+  const beforeRequests = Number(await db.scalar('SELECT count(*)::int AS c FROM phone_otp_requests'));
+  const beforeSends = Number(await db.scalar('SELECT count(*)::int AS c FROM phone_otp_send_log'));
+
   const r = await call('/api/auth/phone/send-otp', {
     method: 'POST',
     token: phoneToken,
     body: { phone: TRIAL_UNVERIFIED },
   });
   expect(r.status === 400, `status ${r.status}`);
-  expect(/trial/i.test(r.body.error.message), `message: ${r.body.error.message}`);
+
+  const afterUser = await db.one('SELECT phone, phone_verified_at FROM users WHERE id = $1', [phoneUserId]);
+  const afterRequests = Number(await db.scalar('SELECT count(*)::int AS c FROM phone_otp_requests'));
+  const afterSends = Number(await db.scalar('SELECT count(*)::int AS c FROM phone_otp_send_log'));
+  expect(afterUser.phone === beforeUser.phone, 'phone changed after a rejected trial send');
+  expect(String(afterUser.phone_verified_at) === String(beforeUser.phone_verified_at), 'verification changed after a rejected trial send');
+  expect(afterRequests === beforeRequests, 'a rejected trial send created an OTP request');
+  expect(afterSends === beforeSends, 'a rejected trial send was recorded in the send log');
+});
+
+await check('phone: a provider rate limit surfaces a safe retry-later message', async () => {
+  await __resetPhoneGuardForTests();
+  const r = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: RATE_LIMITED_NUMBER },
+  });
+  expect(r.status === 429, `status ${r.status}: ${r.text.slice(0, 160)}`);
+  expect(/too many verification attempts|try again later/i.test(r.body.error.message), `message: ${r.body.error.message}`);
+  expect(!r.text.includes('60410'), 'response leaked the provider error code');
   expect(!r.text.includes(TEST_CODE), 'response leaked a code');
 });
 
+await check('phone: an invalid mobile number from provider is surfaced safely', async () => {
+  await __resetPhoneGuardForTests();
+  const r = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: INVALID_MOBILE_NUMBER },
+  });
+  expect(r.status === 400, `status ${r.status}: ${r.text.slice(0, 160)}`);
+  expect(/can't receive SMS|check the number/i.test(r.body.error.message), `message: ${r.body.error.message}`);
+  expect(!r.text.includes('21614'), 'response leaked the provider error code');
+});
+
+await check('phone: a missing provider resource on send is not reported as an expired code', async () => {
+  await __resetPhoneGuardForTests();
+  const r = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: MISSING_VERIFY_RESOURCE },
+  });
+  expect(r.status === 502, `status ${r.status}: ${r.text.slice(0, 160)}`);
+  expect(!/expired/i.test(r.body.error.message), `misleading message: ${r.body.error.message}`);
+  expect(!r.text.includes('20404'), 'response leaked the provider error code');
+});
+
 await check('phone: repeated verification attempts are rate limited', async () => {
-  __resetPhoneGuardForTests();
+  await __resetPhoneGuardForTests();
   await call('/api/auth/phone/send-otp', {
     method: 'POST',
     token: phoneToken,
     body: { phone: '+919876500004' },
   });
-  let lastStatus = 0;
+  const statuses = [];
   for (let i = 0; i < 12; i += 1) {
     const r = await call('/api/auth/phone/verify-otp', {
       method: 'POST',
       token: phoneToken,
       body: { phone: '+919876500004', code: '000000' },
     });
-    lastStatus = r.status;
+    statuses.push(r.status);
     if (r.status === 429) break;
   }
-  expect(lastStatus === 429, `expected a 429 after repeated attempts, got ${lastStatus}`);
+  // Five wrong codes are checked; the sixth request is refused before it reaches
+  // the provider. That is the "max 5 incorrect attempts" limit.
+  expect(statuses.length === 6, `expected lockout on request 6, got ${statuses.length}`);
+  expect(statuses.slice(0, 5).every((s) => s === 400), `wrong codes were not rejected: ${statuses}`);
+  expect(statuses.at(-1) === 429, `expected a 429 on request 6, got ${statuses.at(-1)}`);
+
+  // A fresh request clears the attempt counter (reset bypasses the 30s cooldown
+  // so the test does not have to sleep).
+  await __resetPhoneGuardForTests();
+  await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: '+919876500004' },
+  });
+  const retry = await call('/api/auth/phone/verify-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: '+919876500004', code: TEST_CODE },
+  });
+  expect(retry.status === 200, `fresh code did not reset attempts: ${retry.status}`);
 });
 
 await check('phone: the endpoints require an authenticated session', async () => {
@@ -1337,7 +1748,7 @@ await check('phone: email/password sign-in still works and keeps the verified fl
   });
   expect(login.status === 200, `login ${login.status}`);
   expect(login.body.data.user.phoneVerified === true, 'verified flag lost on login');
-  const me = await call('/api/auth/me', { token: login.body.data.token });
+  const me = await call('/api/auth/me', { token: await mintToken(phoneEmail) });
   expect(me.status === 200, `me ${me.status}`);
   expect(me.body.data.user.phoneVerified === true, 'verified flag lost on /me');
 });
@@ -1377,6 +1788,52 @@ await check('phone: editing the number clears verification', async () => {
   expect(blocked.status === 403, `re-gated inquiry status ${blocked.status}`);
 });
 
+await check('regression: a closed inquiry cannot be reopened by a supplier response', async () => {
+  await __resetPhoneGuardForTests();
+  const send = await call('/api/auth/phone/send-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: '+919876500001' },
+  });
+  expect(send.status === 200, `send ${send.status}`);
+  const verify = await call('/api/auth/phone/verify-otp', {
+    method: 'POST',
+    token: phoneToken,
+    body: { phone: '+919876500001', code: TEST_CODE },
+  });
+  expect(verify.status === 200, `verify ${verify.status}`);
+  const suppliers = await call('/api/suppliers?city=Bengaluru');
+  const created = await call('/api/inquiries', {
+    method: 'POST',
+    token: phoneToken,
+    body: {
+      supplierId: suppliers.body.data[0].id,
+      message: 'Regression check: closed inquiries must stay closed.',
+      contactPhone: '+919876500001',
+    },
+  });
+  expect(created.status === 201, `create ${created.status}: ${created.text.slice(0, 160)}`);
+  const id = created.body.data.inquiry.id;
+  const closed = await call(`/api/inquiries/${id}/close`, {
+    method: 'PATCH',
+    token: phoneToken,
+    body: {},
+  });
+  expect(closed.status === 200, `close ${closed.status}`);
+  const admin = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
+  });
+  expect(admin.status === 200, `admin login ${admin.status}`);
+  const reopened = await call(`/api/inquiries/${id}/respond`, {
+    method: 'PATCH',
+    token: await mintToken('admin@buildprice.in'),
+    body: { response: 'This reply must be rejected.' },
+  });
+  expect(reopened.status === 400, `reopen gave ${reopened.status}`);
+  expect(/closed/i.test(reopened.body.error.message), `message: ${reopened.body.error.message}`);
+});
+
 } else {
   console.log('  skip phone verification mock checks (server is external; run via npm test)');
 }
@@ -1413,6 +1870,90 @@ await check('logout clears the cookies and revokes the session server-side', asy
   // A copy of the old cookie (e.g. stolen before logout) must no longer work.
   const replayed = await call('/api/auth/me', { cookies: before });
   expect(replayed.status === 401, `revoked session still valid: ${replayed.status}`);
+});
+
+await check('regression: malformed numeric route params return 400 instead of 500', async () => {
+  const contractor = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'contractor@buildprice.in', password: 'Demo@12345' },
+  });
+  expect(contractor.status === 200, `contractor login ${contractor.status}`);
+  const contractorToken = await mintToken('contractor@buildprice.in');
+  const bookmark = await call('/api/bookmarks/not-a-number', {
+    method: 'POST',
+    token: contractorToken,
+    body: {},
+  });
+  expect(bookmark.status === 400, `bookmark id gave ${bookmark.status}`);
+  const inquiry = await call('/api/inquiries/not-a-number/close', {
+    method: 'PATCH',
+    token: contractorToken,
+    body: {},
+  });
+  expect(inquiry.status === 400, `inquiry id gave ${inquiry.status}`);
+
+  const supplier = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'supplier@buildprice.in', password: 'Demo@12345' },
+  });
+  expect(supplier.status === 200, `supplier login ${supplier.status}`);
+  const listing = await call('/api/supplier/listings/not-a-number', {
+    method: 'PATCH',
+    token: await mintToken('supplier@buildprice.in'),
+    body: { price: 100 },
+  });
+  expect(listing.status === 400, `listing id gave ${listing.status}`);
+
+  const admin = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'admin@buildprice.in', password: 'Admin@12345' },
+  });
+  expect(admin.status === 200, `admin login ${admin.status}`);
+  const user = await call('/api/admin/users/not-a-number/status', {
+    method: 'PATCH',
+    token: await mintToken('admin@buildprice.in'),
+    body: { status: 'active' },
+  });
+  expect(user.status === 400, `user id gave ${user.status}`);
+});
+
+await check('regression: an invalid Authorization header does not hide a valid cookie', async () => {
+  const login = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'contractor@buildprice.in', password: 'Demo@12345' },
+  });
+  expect(login.status === 200, `login ${login.status}`);
+  const jar = {};
+  absorbJar(jar, login.setCookie);
+  const r = await call('/api/auth/me', {
+    cookies: cookieHeader(jar),
+    token: 'not.a.jwt',
+  });
+  expect(r.status === 200, `status ${r.status}`);
+  expect(r.body.data.user.email === 'contractor@buildprice.in', 'cookie fallback did not authenticate');
+});
+
+await check('regression: profile edits reject malformed phone and unknown city', async () => {
+  const login = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'contractor@buildprice.in', password: 'Demo@12345' },
+  });
+  expect(login.status === 200, `login ${login.status}`);
+  const token = await mintToken('contractor@buildprice.in');
+  const badPhone = await call('/api/auth/me', {
+    method: 'PATCH',
+    token,
+    body: { name: 'Valid Name', phone: '12345' },
+  });
+  expect(badPhone.status === 400, `bad phone gave ${badPhone.status}`);
+  expect(badPhone.body.error.details.phone, 'bad phone had no field error');
+  const badCity = await call('/api/auth/me', {
+    method: 'PATCH',
+    token,
+    body: { name: 'Valid Name', city: 'Nowhere' },
+  });
+  expect(badCity.status === 400, `bad city gave ${badCity.status}`);
+  expect(badCity.body.error.details.city, 'bad city had no field error');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -5,6 +5,7 @@ import { db } from '../db/index.js';
 import { CITIES } from '../db/data.js';
 import { config } from '../config.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
+import { isValidE164, normalizeE164 } from '../lib/phone.js';
 import {
   signToken,
   setSessionCookie,
@@ -45,7 +46,13 @@ const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
   password: passwordSchema,
   role: z.enum(['contractor', 'supplier']),
-  phone: z.string().trim().min(10, 'Enter a valid phone number').max(20).optional().or(z.literal('')),
+  phone: z
+    .string()
+    .trim()
+    .max(32)
+    .refine((value) => !value || isValidE164(value), 'Enter a valid phone number with country code')
+    .optional()
+    .or(z.literal('')),
   city: z.string().trim().min(2, 'Select your city').max(60),
   companyName: z.string().trim().max(120).optional().or(z.literal('')),
   gstin: z.string().trim().max(20).optional().or(z.literal('')),
@@ -71,6 +78,7 @@ function publicUser(row, extra = {}) {
     city: row.city,
     companyName: row.company_name,
     status: row.status,
+    mustChangePassword: Boolean(row.must_change_password),
     createdAt: row.created_at,
     ...extra,
   };
@@ -127,19 +135,42 @@ router.post(
   '/register',
   validateBody(registerSchema),
   asyncHandler(async (req, res) => {
-    const { name, email, password, role, phone, city, companyName, gstin } = req.body;
+    const { name, email, password, role, phone: rawPhone, city, companyName, gstin } = req.body;
 
     const existing = await db.one('SELECT id FROM users WHERE lower(email) = $1', [email]);
     if (existing) throw conflict('An account with this email already exists. Try signing in instead.');
 
     const passwordHash = await hashPassword(password);
-    const cityMeta = CITIES.find((c) => c.city.toLowerCase() === city.toLowerCase());
+    // Accept every city the dropdown can actually show: the seeded catalogue and
+    // any extra city present in the live supplier data.
+    const cityMeta =
+      CITIES.find((c) => c.city.toLowerCase() === city.toLowerCase()) ||
+      (await db.one(
+        'SELECT city, state, lat, lng FROM suppliers WHERE lower(city) = lower($1) LIMIT 1',
+        [city],
+      ));
+    if (!cityMeta) {
+      throw badRequest('Choose a city from the list', { city: 'Choose a city from the list' });
+    }
+    // Store one canonical E.164 value so the phone-verification flow sees the
+    // exact number the person typed, regardless of how it was formatted.
+    const phone = rawPhone ? normalizeE164(rawPhone) : null;
 
-    const user = await db.one(
-      `INSERT INTO users (name, email, password_hash, role, phone, city, company_name)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [name, email, passwordHash, role, phone || null, cityMeta?.city || city, companyName || null],
-    );
+    let user;
+    try {
+      user = await db.one(
+        `INSERT INTO users (name, email, password_hash, role, phone, city, company_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [name, email, passwordHash, role, phone, cityMeta?.city || city, companyName || null],
+      );
+    } catch (err) {
+      // A concurrent signup can win the race between the check above and the
+      // insert. Report the same helpful 409 instead of a generic DB error.
+      if (err.code === '23505') {
+        throw conflict('An account with this email already exists. Try signing in instead.');
+      }
+      throw err;
+    }
 
     let supplierId = null;
     if (role === 'supplier') {
@@ -165,14 +196,13 @@ router.post(
       supplierId = supplier.id;
     }
 
-    const token = signToken(user);
-    setSessionCookie(res, token);
+    // The browser session lives only in the HttpOnly cookie. JWT values are not
+    // returned in JSON, so client-side code cannot accidentally persist them.
+    setSessionCookie(res, signToken(user));
     setCsrfCookie(res);
     setAuthHintCookie(res);
 
-    res.status(201).json({
-      data: { token, user: publicUser(user, { supplierId }) },
-    });
+    res.status(201).json({ data: { user: publicUser(user, { supplierId }) } });
   }),
 );
 
@@ -195,12 +225,11 @@ router.post(
       supplierId = supplier?.id || null;
     }
 
-    const token = signToken(user);
-    setSessionCookie(res, token);
+    setSessionCookie(res, signToken(user));
     setCsrfCookie(res);
     setAuthHintCookie(res);
 
-    res.json({ data: { token, user: publicUser(user, { supplierId }) } });
+    res.json({ data: { user: publicUser(user, { supplierId }) } });
   }),
 );
 
@@ -339,8 +368,14 @@ router.get(
 
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().max(20).optional().or(z.literal('')),
-  city: z.string().trim().max(60).optional().or(z.literal('')),
+  phone: z
+    .string()
+    .trim()
+    .max(32)
+    .refine((value) => !value || isValidE164(value), 'Enter a valid phone number with country code')
+    .optional()
+    .or(z.literal('')),
+  city: z.string().trim().min(2).max(60).optional().or(z.literal('')),
   companyName: z.string().trim().max(120).optional().or(z.literal('')),
 });
 
@@ -354,6 +389,20 @@ router.patch(
     // the stored number — otherwise a name/city-only edit would silently wipe
     // the number and any verification attached to it.
     const phoneProvided = phone !== undefined;
+    let canonicalCity = city || '';
+    if (city) {
+      const cityMeta =
+        CITIES.find((c) => c.city.toLowerCase() === city.toLowerCase()) ||
+        (await db.one(
+          'SELECT city FROM suppliers WHERE lower(city) = lower($1) LIMIT 1',
+          [city],
+        ));
+      if (!cityMeta) {
+        throw badRequest('Choose a city from the list', { city: 'Choose a city from the list' });
+      }
+      canonicalCity = cityMeta.city;
+    }
+    const normalizedPhone = phoneProvided && phone ? normalizeE164(phone) : null;
     // Editing the phone number invalidates any prior verification: a verified
     // number is only trustworthy while it stays the same. The CASE compares the
     // old row value with the incoming one, so an unrelated profile edit keeps
@@ -365,7 +414,7 @@ router.patch(
         city = COALESCE(NULLIF($3, ''), city),
         company_name = COALESCE(NULLIF($4, ''), company_name)
        WHERE id = $5 RETURNING *`,
-      [name, phone || null, city || '', companyName || '', req.auth.userId, phoneProvided],
+      [name, normalizedPhone, canonicalCity, companyName || '', req.auth.userId, phoneProvided],
     );
     if (!user) throw notFound('Account not found');
     res.json({ data: { user: publicUser(user) } });
@@ -390,14 +439,18 @@ router.patch(
     // Changing the password revokes every session, then re-issues a fresh one so
     // the person who just changed it stays signed in.
     const updated = await db.one(
-      `UPDATE users SET password_hash = $1, session_version = session_version + 1
-       WHERE id = $2 RETURNING id, role, session_version`,
+      `UPDATE users
+          SET password_hash = $1,
+              session_version = session_version + 1,
+              must_change_password = false
+        WHERE id = $2
+        RETURNING id, role, session_version, must_change_password`,
       [hash, user.id],
     );
     setSessionCookie(res, signToken(updated));
     setCsrfCookie(res);
     setAuthHintCookie(res);
-    res.json({ data: { ok: true } });
+    res.json({ data: { ok: true, user: publicUser({ ...user, ...updated }) } });
   }),
 );
 

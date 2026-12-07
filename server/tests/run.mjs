@@ -20,8 +20,10 @@ const TEST_DATA_DIR = path.resolve(serverDir, process.env.TEST_PGLITE_DATA_DIR |
 process.env.NODE_ENV = 'test';
 process.env.PORT = String(PORT);
 process.env.PGLITE_DATA_DIR = process.env.TEST_PGLITE_DATA_DIR || '.data/test-pg';
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-only-secret';
+process.env.JWT_SECRET =
+  process.env.JWT_SECRET || 'test-only-secret-7f4c2a9e1b8d6f3a5c0e2d4b6a8f1c3e';
 process.env.AUTO_SEED = 'true';
+process.env.SEED_PASSWORD = process.env.SEED_PASSWORD || 'Demo@12345';
 process.env.CLIENT_ORIGIN = '*';
 // Fake (non-secret) Google credentials so the OAuth routes are exercised. The
 // smoke suite swaps the real Google client for an in-process fake, so no request
@@ -66,6 +68,30 @@ try {
 
   db = dbModule.db;
   server = await start();
+
+  // The demo seed intentionally creates no administrator. Create the dedicated
+  // test admin explicitly, with a known test-only password and no forced change.
+  const { hashPassword } = await import('../src/lib/password.js');
+  const adminEmail = 'admin@buildprice.in';
+  const adminPassword = 'Admin@12345';
+  const existingAdmin = await db.one('SELECT id FROM users WHERE lower(email) = lower($1)', [
+    adminEmail,
+  ]);
+  if (existingAdmin) {
+    await db.query(
+      `UPDATE users
+          SET password_hash = $1, role = 'admin', status = 'active',
+              must_change_password = false, session_version = session_version + 1
+        WHERE id = $2`,
+      [await hashPassword(adminPassword), existingAdmin.id],
+    );
+  } else {
+    await db.query(
+      `INSERT INTO users (name, email, password_hash, role, must_change_password, status)
+       VALUES ($1, $2, $3, 'admin', false, 'active')`,
+      ['Test Administrator', adminEmail, await hashPassword(adminPassword)],
+    );
+  }
 
   // Wait until the listener is actually accepting connections.
   await new Promise((resolve) => {

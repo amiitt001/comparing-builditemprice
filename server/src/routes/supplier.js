@@ -4,7 +4,7 @@ import { db } from '../db/index.js';
 import { CITIES } from '../db/data.js';
 import { asyncHandler, badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { requireRole } from '../lib/auth.js';
-import { validateBody } from '../lib/validate.js';
+import { requireId, validateBody } from '../lib/validate.js';
 import { percentChange, round1 } from '../lib/geo.js';
 
 const router = Router();
@@ -320,7 +320,7 @@ router.patch(
   validateBody(updateSchema),
   asyncHandler(async (req, res) => {
     const supplier = await currentSupplier(req);
-    const listingId = Number(req.params.id);
+    const listingId = requireId(req.params.id, 'listing id');
 
     const listing = await db.one('SELECT * FROM listings WHERE id = $1', [listingId]);
     if (!listing) throw notFound('Listing not found');
@@ -369,7 +369,7 @@ router.delete(
   asyncHandler(async (req, res) => {
     const supplier = await currentSupplier(req);
     const listing = await db.one('SELECT id, supplier_id FROM listings WHERE id = $1', [
-      Number(req.params.id),
+      requireId(req.params.id, 'listing id'),
     ]);
     if (!listing) throw notFound('Listing not found');
     if (listing.supplier_id !== supplier.id) {
@@ -401,6 +401,16 @@ router.patch(
     const supplier = await currentSupplier(req);
     const b = req.body;
     const cityMeta = b.city ? CITIES.find((c) => c.city.toLowerCase() === b.city.toLowerCase()) : null;
+    if (b.city && !cityMeta) {
+      throw badRequest('Choose a city from the list', { city: 'Choose a city from the list' });
+    }
+    // A city change replaces precise coordinates with the city centroid, so the
+    // old "verified" flag must be dropped or nearby search would use a point the
+    // supplier never confirmed.
+    const cityChanged = Boolean(
+      cityMeta && String(supplier.city || '').toLowerCase() !== cityMeta.city.toLowerCase(),
+    );
+    const coordsVerified = cityChanged ? false : supplier.coords_verified;
 
     const updated = await db.one(
       `UPDATE suppliers SET
@@ -417,8 +427,10 @@ router.patch(
          gstin = COALESCE(NULLIF($11, ''), gstin),
          delivery_radius_km = COALESCE($12, delivery_radius_km),
          lat = COALESCE($13, lat),
-         lng = COALESCE($14, lng)
-       WHERE id = $15
+         lng = COALESCE($14, lng),
+         coords_verified = $15,
+         location_updated_at = CASE WHEN $16 THEN now() ELSE location_updated_at END
+       WHERE id = $17
        RETURNING *`,
       [
         b.companyName,
@@ -435,6 +447,8 @@ router.patch(
         b.deliveryRadiusKm ?? null,
         cityMeta?.lat ?? null,
         cityMeta?.lng ?? null,
+        coordsVerified,
+        cityChanged,
         supplier.id,
       ],
     );

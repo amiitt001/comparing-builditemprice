@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { config } from '../src/config.js';
-import { db } from '../src/db/index.js';
+import { db, postgresConnectionString, postgresSslOptions } from '../src/db/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.join(__dirname, '..', 'src', 'db', 'schema.sql');
@@ -28,6 +28,8 @@ const EXPECTED_TABLES = [
   'bookmarks',
   'inquiries',
   'comparisons',
+  'phone_otp_requests',
+  'phone_otp_send_log',
 ];
 
 function secrets() {
@@ -94,8 +96,9 @@ async function main() {
   console.log(`NODE_ENV: ${config.env}`);
   console.log(`DATABASE_SSL (effective): ${boolLabel(config.databaseSsl)}`);
   console.log(`AUTO_SEED: ${boolLabel(config.autoSeed)}`);
-  console.log(`JWT_SECRET: ${process.env.JWT_SECRET ? 'set (masked)' : 'NOT SET (dev placeholder in use)'}`);
-  console.log(`SEED_PASSWORD: ${process.env.SEED_PASSWORD ? 'set (masked)' : 'default'}`);
+  console.log(`JWT_SECRET: ${process.env.JWT_SECRET ? 'set (masked)' : 'not set (ephemeral dev secret)'}`);
+  console.log(`SEED_PASSWORD: ${process.env.SEED_PASSWORD ? 'set (masked)' : 'not set (dev seeding requires it)'}`);
+  console.log(`DATABASE_SSL_CA: ${config.databaseSslCa ? 'configured' : 'not set (system trust store)'}`);
   console.log('');
 
   try {
@@ -186,8 +189,8 @@ async function main() {
     console.log('');
     console.log('DIRECT_URL check (informational — the app uses DATABASE_URL only):');
     const client = new pg.Client({
-      connectionString: process.env.DIRECT_URL,
-      ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+      connectionString: postgresConnectionString(process.env.DIRECT_URL),
+      ssl: postgresSslOptions(),
     });
     try {
       await client.connect();

@@ -5,6 +5,53 @@ import { asyncHandler } from '../lib/errors.js';
 
 const router = Router();
 
+/**
+ * Cities with live supplier coverage. If the catalogue is empty or the lookup
+ * fails, fall back to the canonical city catalogue the demo data is seeded from:
+ * a signup form must not become unusable because one aggregate query failed.
+ */
+async function readCities() {
+  try {
+    const rows = await db.many(`
+      SELECT city, state, count(*)::int AS suppliers, avg(rating)::float8 AS avg_rating
+      FROM suppliers GROUP BY city, state ORDER BY suppliers DESC
+    `);
+    if (rows.length) {
+      return rows
+        .map((c) => {
+          const meta = CITIES.find((x) => x.city === c.city);
+          return {
+            city: c.city,
+            state: c.state,
+            suppliers: c.suppliers,
+            avgRating: c.avg_rating == null ? null : Math.round(c.avg_rating * 10) / 10,
+            lat: meta?.lat ?? null,
+            lng: meta?.lng ?? null,
+          };
+        })
+        .sort((a, b) => a.city.localeCompare(b.city));
+    }
+  } catch {
+    console.warn('[meta] supplier city lookup failed; using the canonical city catalogue');
+  }
+  return CITIES.map((c) => ({
+    city: c.city,
+    state: c.state,
+    suppliers: 0,
+    avgRating: null,
+    lat: c.lat,
+    lng: c.lng,
+  }));
+}
+
+/** Lightweight endpoint for dropdowns: one query, no catalogue/stats dependency. */
+router.get(
+  '/cities',
+  asyncHandler(async (_req, res) => {
+    res.json({ data: { cities: await readCities() } });
+  }),
+);
+
 router.get(
   '/',
   asyncHandler(async (_req, res) => {
@@ -17,24 +64,7 @@ router.get(
       ORDER BY m.category
     `);
 
-    const cityRows = await db.many(`
-      SELECT city, state, count(*)::int AS suppliers, avg(rating)::float8 AS avg_rating
-      FROM suppliers GROUP BY city, state ORDER BY suppliers DESC
-    `);
-
-    const cities = cityRows
-      .map((c) => {
-        const meta = CITIES.find((x) => x.city === c.city);
-        return {
-          city: c.city,
-          state: c.state,
-          suppliers: c.suppliers,
-          avgRating: Math.round(c.avg_rating * 10) / 10,
-          lat: meta?.lat ?? null,
-          lng: meta?.lng ?? null,
-        };
-      })
-      .sort((a, b) => a.city.localeCompare(b.city));
+    const cities = await readCities();
 
     const stats = await db.one(`
       SELECT

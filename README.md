@@ -6,8 +6,9 @@ BuildPrice helps contractors, site engineers and home builders compare live mate
 verified local suppliers, understand 10-day price trends and send structured inquiries — while
 giving suppliers a catalogue workspace and admins a moderation console.
 
-> **Status:** feature-complete capstone build. Local production build and 17-check API smoke suite pass.
-> Deployment instructions for Render + managed PostgreSQL are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+> **Status:** feature-complete capstone build. Local production build and the API smoke suite (93 checks)
+> pass. One-project Vercel deployment (React SPA + Express `/api/*`) is configured; Render +
+> managed PostgreSQL remains supported. Deployment details are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ---
 
@@ -20,7 +21,7 @@ giving suppliers a catalogue workspace and admins a moderation console.
 - [Architecture](#architecture)
 - [Repository layout](#repository-layout)
 - [Quick start](#quick-start)
-- [Demo accounts](#demo-accounts)
+- [Development accounts and the first administrator](#development-accounts-and-the-first-administrator)
 - [Environment variables](#environment-variables)
 - [API reference](#api-reference)
 - [Database and seed data](#database-and-seed-data)
@@ -117,7 +118,7 @@ points) so every screen is populated on first run.
 | Auth | JWT + scrypt | httpOnly cookie plus Bearer token |
 | Security | helmet, cors, express-rate-limit | CSP delegated to the SPA host |
 | Logging | morgan | `dev` locally, `combined` in production |
-| Tests | Node test runner style smoke script | 17 end-to-end API checks |
+| Tests | Node test runner style smoke script | 93 end-to-end API checks |
 
 ## Architecture
 
@@ -151,10 +152,14 @@ needed for same-origin browser calls (the API still validates the `Origin` heade
 
 ```
 project2/
+├─ api/
+│  └─ index.js                  # Vercel Serverless entry (exports the Express app)
 ├─ package.json                 # npm workspaces + root scripts
+├─ vercel.json                  # one-project Vercel build + /api/* routing + SPA fallback
+├─ .env.example                 # root template (placeholders only)
 ├─ README.md
 ├─ PRD.md
-├─ render.yaml                  # Render blueprint (web service + Postgres)
+├─ render.yaml                  # optional Render blueprint (web service + Postgres)
 ├─ docs/
 │  └─ DEPLOYMENT.md
 ├─ client/
@@ -179,9 +184,12 @@ project2/
    ├─ .env.example
    ├─ tests/
    │  ├─ run.mjs                # in-process test harness
-   │  └─ smoke.mjs              # 17 end-to-end checks
+   │  └─ smoke.mjs              # end-to-end API checks
+   ├─ scripts/
+   │  └─ db-init.mjs            # one-time production schema initialisation
    └─ src/
-      ├─ index.js               # app wiring, static SPA, bootstrap
+      ├─ app.js                 # Express app (no listen; shared with Vercel)
+      ├─ index.js               # local startup: init DB, optional seed, listen
       ├─ config.js              # env parsing
       ├─ db/                    # schema.sql, seed.js, demo catalogue
       ├─ lib/                   # auth, geo, errors, validation
@@ -203,12 +211,15 @@ npm run dev
 # API  → http://localhost:4000
 # Web  → http://localhost:5173
 
-# 3. optional: reseed the demo catalogue
+# 3. optional: load the development demo catalogue
+#    Set SEED_PASSWORD in server/.env first — it has no default.
 npm run seed
 ```
 
-The API auto-seeds on first boot when the database is empty (`AUTO_SEED=true`). Startup takes a few
-seconds because it writes 10,500 historical price points.
+Demo seeding is opt-in (`AUTO_SEED=true`) and is allowed only outside production. The development
+seed creates contractor and supplier demo logins using the explicit `SEED_PASSWORD` value; it does
+**not** create an administrator. Startup takes a few seconds because it writes 10,500 historical
+price points.
 
 Material product images are committed under `client/public/materials`. If you add or rename a material
 in `server/src/db/data.js`, regenerate them with:
@@ -228,22 +239,93 @@ Open `http://localhost:4000`. Deep links such as `/materials/ultratech-opc-53-gr
 because Express falls back to `index.html` for non-`/api` routes. Verify with
 `curl http://localhost:4000/api/health`.
 
+### One-project Vercel deployment (frontend + API)
+
+This repository deploys as **one Vercel project**: Vercel builds the React/Vite app from `client/`
+and runs the Express API as one Serverless Function through `api/index.js`.
+
+- `vercel.json` sets `buildCommand` to `npm run build`, `outputDirectory` to `client/dist`, and
+  `framework` to Other (`null`). `/api/*` is rewritten to `api/index.js`; every other path falls
+  back to `/index.html` so React Router deep links work.
+- `api/index.js` exports the app from `server/src/app.js`. It never calls `app.listen()`, and it
+  never runs database migrations.
+- The frontend uses same-origin `/api` because `VITE_API_URL` is empty. Do **not** set
+  `VITE_API_URL` for this single-project deployment (and never put secrets in `VITE_*` variables).
+
+Apply the schema once after the database is provisioned (additive/idempotent, does not truncate).
+Run it from a shell where `DATABASE_URL` (and `DATABASE_SSL=true` for managed Postgres) points at the
+production database; the script refuses to fall back to the local PGlite engine:
+
+```bash
+npm run db:init
+```
+
+Vercel project settings:
+
+| Setting | Value |
+| --- | --- |
+| Framework Preset | Other |
+| Root Directory | repository root |
+| Install Command | `npm install` |
+| Build Command | `npm run build` |
+| Output Directory | `client/dist` |
+| Node.js Version | 20.x |
+| Function region | the region closest to your Supabase database, when possible |
+
+Required environment variables (Project → Settings → Environment Variables; backend values only,
+no `VITE_` prefix): `DATABASE_URL`, `DATABASE_SSL=true`, `JWT_SECRET` (32+ random characters),
+`CLIENT_ORIGIN`, `CLIENT_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GOOGLE_CALLBACK_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`,
+`TWILIO_VERIFY_SERVICE_SID`. Optional: `DATABASE_SSL_CA`, `PG_POOL_MAX`, `JWT_EXPIRES_IN`,
+`OTP_*` policy variables. Leave `AUTO_SEED` unset/false in production.
+
+Production cookies default to `SameSite=None; Secure`, which works both same-site and cross-site
+over HTTPS; `trust proxy` is enabled so secure cookies and per-IP rate limits behave correctly
+behind Vercel's proxy.
+
+Manual provider changes:
+
+- **Google Cloud Console** → OAuth client → Authorised redirect URI: add the exact
+  `https://<your-vercel-domain>/api/auth/google/callback`.
+- **Twilio Console** → Verify: reuse the existing Verify Service. On a trial account, add the
+  destination number as a verified recipient.
+
+To exercise the Vercel function routing locally, link the project and run `npx vercel dev`
+(Vercel CLI). `npm run dev` remains the normal local workflow.
+
 ### Using a real PostgreSQL
 
 Set `DATABASE_URL` (and optionally `DATABASE_SSL=true`) before starting the server. The schema is
-applied automatically with `CREATE TABLE IF NOT EXISTS` on boot, and the demo catalogue seeds if the
-`suppliers` table is empty. Works with Render, Neon, Supabase, RDS or a local PostgreSQL 14+.
+applied automatically with `CREATE TABLE IF NOT EXISTS` on boot. TLS certificate verification is
+always enabled; set `DATABASE_SSL_CA` when your provider's CA is not in the host trust store. The
+Supabase public root CA is committed at `server/certs/supabase-prod-ca-2021.crt`; point
+`DATABASE_SSL_CA=certs/supabase-prod-ca-2021.crt` at it when needed. Works with Render, Neon,
+Supabase, RDS or a local PostgreSQL 14+.
 
-## Demo accounts
+## Development accounts and the first administrator
 
-| Role | Email | Password | What to try |
-| --- | --- | --- | --- |
-| Contractor | `contractor@buildprice.in` | `Demo@12345` | Search, compare, bookmark, inquire |
-| Supplier | `supplier@buildprice.in` | `Demo@12345` | Edit listings, respond to inquiries |
-| Admin | `admin@buildprice.in` | `Admin@12345` | Verify suppliers, suspend users, export CSV |
+The development seed can create contractor and supplier demo logins, but no administrator and no
+password is committed to the repository. Set a unique `SEED_PASSWORD` in `server/.env` before
+running `npm run seed`.
 
-Passwords are configurable at seed time with `SEED_PASSWORD`. **Change all demo credentials and
-`JWT_SECRET` before exposing a public deployment.**
+Create the first production administrator explicitly. The bootstrap command generates a random
+one-time password, creates the admin, and prints the credential once:
+
+```bash
+ADMIN_EMAIL=you@example.in npm run admin:bootstrap
+# Rotate an existing admin without deleting the user:
+ADMIN_EMAIL=you@example.in npm run admin:bootstrap -- --reset
+```
+
+The admin cannot use the admin panel until that password is changed from **Account settings**. To
+retire accounts created by the old demo seed (read-only by default):
+
+```bash
+npm run demo:retire            # report
+npm run demo:retire -- --disable
+```
+
+**Never deploy with demo credentials or a shared `JWT_SECRET`.**
 
 ## Environment variables
 
@@ -253,20 +335,36 @@ Passwords are configurable at seed time with `SEED_PASSWORD`. **Change all demo 
 | --- | --- | --- |
 | `NODE_ENV` | `development` | Enables production CORS/logging behaviour |
 | `PORT` | `4000` | HTTP port |
-| `DATABASE_URL` | _(empty)_ | PostgreSQL connection string; empty uses PGlite |
-| `DATABASE_SSL` | `true` in production | TLS for managed Postgres |
+| `DATABASE_URL` | _(empty)_ | PostgreSQL connection string; **required in production**, empty uses PGlite in dev/test only |
+| `DATABASE_SSL` | `true` in production | TLS for managed Postgres (certificate verification is always on) |
+| `DATABASE_SSL_CA` | _(empty)_ | Optional CA PEM/path when the provider CA is not system-trusted |
 | `PG_POOL_MAX` | `10` | Postgres pool size |
 | `PGLITE_DATA_DIR` | `.data/pg` | PGlite persistence directory (relative to `server/`) |
-| `JWT_SECRET` | dev placeholder | **Required in production** — signing key |
+| `JWT_SECRET` | _(ephemeral in dev)_ | **Required in production** — random signing key of at least 32 characters |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
+| `JWT_ISSUER` | `buildprice` | JWT issuer claim, verified on every request |
+| `COOKIE_SAME_SITE` | `none` in prod / `lax` in dev | Session/CSRF cookie SameSite policy (`none` forces Secure) |
+| `COOKIE_SECURE` | `true` in production | Force the Secure cookie flag (implied by SameSite=None) |
+| `COOKIE_NAME` | `bp_session` | Session cookie name |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Comma-separated allowed browser origins; `*` allows all |
 | `GOOGLE_CLIENT_ID` | _(empty)_ | Google OAuth client id; empty hides Google sign-in |
 | `GOOGLE_CLIENT_SECRET` | _(empty)_ | Google OAuth client secret (never logged or returned) |
 | `GOOGLE_CALLBACK_URL` | _(empty)_ | Must exactly match a redirect URI on the Google client |
 | `CLIENT_URL` | `CLIENT_ORIGIN` | Browser origin the API returns to after Google sign-in |
-| `AUTO_SEED` | `true` | Seed an empty database on boot |
-| `SEED_PASSWORD` | `Demo@12345` | Password for seeded demo accounts |
+| `TWILIO_ACCOUNT_SID` | _(empty)_ | Twilio Account SID (`AC…`) for phone OTP |
+| `TWILIO_API_KEY` | _(empty)_ | Twilio Standard API Key SID (`SK…`) |
+| `TWILIO_API_SECRET` | _(empty)_ | Secret for that API Key (never logged or returned) |
+| `TWILIO_VERIFY_SERVICE_SID` | _(empty)_ | Twilio Verify Service SID (`VA…`) |
+| `OTP_EXPIRY_SECONDS` | `300` | BuildPrice-side OTP lifetime (clamped to 60–600s) |
+| `OTP_RESEND_COOLDOWN_MS` | `30000` | Resend cooldown (clamped to 30–60s) |
+| `OTP_MAX_SENDS_PER_HOUR` | `8` | Per-account / per-number send cap |
+| `OTP_MAX_VERIFY_ATTEMPTS` | `5` | Incorrect-code cap before lockout |
+| `AUTO_SEED` | `false` | Development-only demo seeding; rejected in production |
+| `SEED_PASSWORD` | _(empty)_ | Required for `npm run seed`; never commit it |
 | `TEST_PORT` | `4100` | Port used by `npm test` |
+
+`server/.env` is loaded relative to `server/src/config.js`, so starting the API from the repository
+root or from `server/` gives the same configuration.
 
 ### Client (`client/.env`)
 
@@ -275,7 +373,8 @@ Passwords are configurable at seed time with `SEED_PASSWORD`. **Change all demo 
 | `VITE_API_URL` | _(empty)_ | Cross-origin API base. Leave empty when Express serves the SPA |
 | `VITE_PROXY_TARGET` | `http://localhost:4000` | Dev-server proxy target |
 
-Copy the checked-in examples:
+Copy the checked-in examples. The root `.env.example` documents every backend and frontend variable;
+the workspace-level examples are convenient for local development:
 
 ```bash
 cp server/.env.example server/.env     # PowerShell: Copy-Item
@@ -312,6 +411,9 @@ token and then returns to `${CLIENT_URL}/auth/callback`. No token is ever placed
 | `GET` | `/auth/me` | User | Current profile |
 | `PATCH` | `/auth/me` | User | Update name/phone/city/company |
 | `PATCH` | `/auth/password` | User | Change password |
+| `GET` | `/auth/phone/status` | User | Phone verification state + OTP policy |
+| `POST` | `/auth/phone/send-otp` | User | Send/resend a Twilio Verify SMS OTP |
+| `POST` | `/auth/phone/verify-otp` | User | Check a 6-digit OTP and verify the phone |
 | `GET` | `/materials` | — | Search/filter/paginate materials |
 | `GET` | `/materials/:slug` | — | Offers, trend, stats for one material |
 | `GET` | `/suppliers` | — | Supplier directory, filters + sort |
@@ -353,14 +455,16 @@ curl "http://localhost:4000/api/suppliers?city=Bengaluru&sort=distance"
 
 ## Database and seed data
 
-Seven tables: `users`, `suppliers`, `materials`, `listings`, `price_history`, `bookmarks`,
-`inquiries` and `comparisons`. Key relationships:
+Ten tables: `users`, `suppliers`, `materials`, `listings`, `price_history`, `bookmarks`,
+`inquiries`, `comparisons`, `phone_otp_requests` and `phone_otp_send_log`. Key relationships:
 
 - `suppliers.user_id → users.id` (one portal account per supplier)
 - `listings.supplier_id → suppliers.id`, `listings.material_id → materials.id`
 - `price_history.listing_id → listings.id`
 - `bookmarks(user_id, supplier_id)` composite key
 - `inquiries` reference buyer, supplier and optional material
+- `phone_otp_requests.user_id → users.id` (active OTP send/attempt/consumption metadata, never the code)
+- `phone_otp_send_log.user_id → users.id` (append-only send history for the rolling hourly cap)
 
 The deterministic seed (`server/src/db/seed.js`) generates:
 
@@ -413,9 +517,12 @@ Manual QA checklist and acceptance criteria live in [`PRD.md`](PRD.md).
 ## Security
 
 - **Passwords:** scrypt with per-user salt and timing-safe comparison; minimum 8 characters.
-- **Sessions:** JWT signed with `JWT_SECRET` (HS256, issuer-checked), 7-day expiry, stored in a
-  secure httpOnly `bp_session` cookie (`SameSite=Lax` in dev, `SameSite=None; Secure` in production)
-  with a Bearer fallback for API clients. The SPA never stores the token in JS-readable storage.
+- **Sessions:** JWT signed with a strong `JWT_SECRET` (HS256, issuer-checked), 7-day expiry, stored
+  in a secure HttpOnly `bp_session` cookie (`SameSite=Lax` in dev, `SameSite=None; Secure` in
+  production). Login and registration do not return the JWT in JSON; the SPA never stores it in
+  JS-readable storage. Bearer authentication remains accepted for already-issued API tokens.
+- **Administrator bootstrap:** there is no seeded admin or default password. `npm run admin:bootstrap`
+  creates an admin with a random one-time password; admin APIs stay blocked until it is changed.
 - **Google sign-in:** Authorization Code flow with PKCE (S256) via the official `google-auth-library`.
   `state` and the PKCE verifier live in a short-lived, HttpOnly, signed `bp_oauth` cookie scoped to the
   callback path; the ID token's signature, issuer, audience and expiry are verified and the email must
@@ -426,21 +533,28 @@ Manual QA checklist and acceptance criteria live in [`PRD.md`](PRD.md).
 - **Revocation:** tokens carry the user's `session_version`; logout, password changes and suspension
   invalidate every outstanding token immediately (the version is checked on each request).
 - **CSRF:** double-submit cookie — the readable `bp_csrf` cookie must be echoed in `x-csrf-token` for
-  cookie-authenticated writes (timing-safe compare). Bearer requests and login/logout are exempt.
+  cookie-authenticated writes (timing-safe compare). Bearer requests are exempt; only session
+  establishment (`login`, `register`, `csrf`) is exempt. Logout is protected.
 - **Roles:** `requireAuth` / `requireRole` middleware; roles come only from the verified token +
   database, never the client. Supplier queries always scope to the signed-in supplier, inquiry reads
   are scoped by role, and `/api/supplier/*` is supplier-only (admins get a clean 403).
 - **Validation:** zod schemas for bodies, queries and params; field-level error details; JSON body
   limit 200 KB.
 - **Transport & headers:** helmet, explicit CORS allow-list with credential reflection (never `*`),
-  `trust proxy`, rate limits (30 auth attempts / 15 min; 1,000 API requests / 15 min).
+  `trust proxy`, rate limits (30 auth attempts / 15 min; 1,000 API requests / 15 min). PostgreSQL TLS
+  certificate verification is always enabled; `DATABASE_SSL_CA` supplies a trusted provider CA.
 - **SQL:** parameterised queries throughout; dynamic `ORDER BY` selected from a fixed map.
 - **Operational:** no secrets in the repo; `.env` and PGlite data are git-ignored.
 
 ## Deployment
 
-A single Render web service can host the API and the built SPA; a Render PostgreSQL instance stores
-data. A `render.yaml` blueprint is included.
+Two supported topologies use the same code:
+
+1. **One Vercel project (recommended):** Vercel builds `client/dist` and deploys the Express API as a
+   Serverless Function at `/api/*`. The app is one origin; see
+   [One-project Vercel deployment](#one-project-vercel-deployment-frontend--api) above.
+2. **One Render web service:** Express serves the built SPA and the API from one origin, backed by
+   Render PostgreSQL. A `render.yaml` blueprint is included.
 
 ```bash
 # local production rehearsal
@@ -448,8 +562,11 @@ npm run build
 NODE_ENV=production JWT_SECRET=<long-random> CLIENT_ORIGIN=http://localhost:4000 npm start
 ```
 
-Step-by-step instructions, environment values, free-tier caveats and a Vercel/Netlify + API split
-alternative are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+For the Vercel topology, remember to run `npm run db:init` once against the production database;
+schema creation is deliberately **not** executed on function invocations.
+
+Step-by-step instructions, environment values, free-tier caveats and troubleshooting are in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Product documentation
 

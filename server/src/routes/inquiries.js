@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { asyncHandler, forbidden, notFound } from '../lib/errors.js';
+import { asyncHandler, badRequest, forbidden, notFound } from '../lib/errors.js';
 import { requireAuth } from '../lib/auth.js';
-import { validateBody } from '../lib/validate.js';
+import { requireId, validateBody } from '../lib/validate.js';
 import { normalizeIndianMobile } from '../lib/phone.js';
 
 const router = Router();
@@ -192,9 +192,12 @@ router.patch(
   '/:id/respond',
   validateBody(respondSchema),
   asyncHandler(async (req, res) => {
-    const inquiry = await loadInquiry(Number(req.params.id));
+    const inquiry = await loadInquiry(requireId(req.params.id, 'inquiry id'));
     if (req.auth.role !== 'admin' && inquiry.supplier_user_id !== req.auth.userId) {
       throw forbidden('Only the supplier can reply to this inquiry');
+    }
+    if (inquiry.status === 'closed') {
+      throw badRequest('This inquiry is closed and cannot be reopened');
     }
 
     const updated = await db.one(
@@ -219,7 +222,7 @@ router.patch(
 router.patch(
   '/:id/close',
   asyncHandler(async (req, res) => {
-    const inquiry = await loadInquiry(Number(req.params.id));
+    const inquiry = await loadInquiry(requireId(req.params.id, 'inquiry id'));
     const isOwner = inquiry.user_id === req.auth.userId;
     const isSupplier = inquiry.supplier_user_id === req.auth.userId;
     if (!isOwner && !isSupplier && req.auth.role !== 'admin') {

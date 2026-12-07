@@ -4,8 +4,9 @@
 # a managed PostgreSQL database. Import this file at:
 #   https://dashboard.render.com/blueprints
 #
-# Adjust `branch` if your default branch is not `main`. After the first deploy,
-# replace CLIENT_ORIGIN "*" with the live URL for a stricter CORS policy.
+# Adjust `branch` if your default branch is not `main`. If you change the service
+# name or add a custom domain, update CLIENT_ORIGIN and CLIENT_URL to that URL —
+# never use "*", because credentialed cookies must not be sent to arbitrary origins.
 
 services:
   - type: web
@@ -24,11 +25,34 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CLIENT_ORIGIN
-        value: "*"
+        value: https://buildprice.onrender.com
+      - key: CLIENT_URL
+        value: https://buildprice.onrender.com
+      # Demo seeding is disabled in production. Create the first administrator
+      # with the one-time bootstrap command instead (see docs/DEPLOYMENT.md).
       - key: AUTO_SEED
-        value: "true"
+        value: "false"
+      # Phone OTP (Twilio Verify). Fill these in Dashboard → Environment before
+      # using phone verification; sync:false means Render will not overwrite
+      # values you set there on subsequent blueprint deploys.
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_API_KEY
+        sync: false
+      - key: TWILIO_API_SECRET
+        sync: false
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
+      - key: OTP_EXPIRY_SECONDS
+        value: "300"
+      - key: OTP_MAX_VERIFY_ATTEMPTS
+        value: "5"
       - key: DATABASE_SSL
         value: "true"
+      # Optional PEM certificate (or path) when the provider CA is not in the
+      # host trust store. Verification is always enabled.
+      - key: DATABASE_SSL_CA
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: buildprice-db

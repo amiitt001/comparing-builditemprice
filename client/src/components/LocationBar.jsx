@@ -30,17 +30,19 @@ export default function LocationBar({
 
   const handleManual = (e) => {
     e.preventDefault();
+    const code = pin.trim();
+    // A full PIN is more specific than a city selection, so let it win when both
+    // fields are filled rather than silently ignoring what the user typed.
+    if (code.length === 6 && onPincode) {
+      onPincode(code);
+      setPin('');
+      return;
+    }
     if (manualCity) {
       if (useCity(manualCity)) {
         setManualCity('');
         onLocated?.();
       }
-      return;
-    }
-    const code = pin.trim();
-    if (code && onPincode) {
-      onPincode(code);
-      setPin('');
     }
   };
 

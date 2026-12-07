@@ -91,6 +91,24 @@ export default function Layout() {
     navigate('/suppliers?nearby=1');
   };
 
+  // The header picker is a global filter. On catalogue pages the URL is the
+  // source of truth, so mirror the choice there instead of leaving a stale
+  // ?city= value overriding the shared city state.
+  const handleHeaderCity = (next) => {
+    const path = location.pathname;
+    const isCatalogue =
+      path === '/materials' || path === '/suppliers' || path.startsWith('/materials/');
+    if (!isCatalogue) return;
+    const params = new URLSearchParams(location.search);
+    if (next) params.set('city', next);
+    else params.delete('city');
+    const search = params.toString();
+    navigate(
+      { pathname: path, search: search ? `?${search}` : '', hash: location.hash },
+      { replace: true },
+    );
+  };
+
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
@@ -129,7 +147,11 @@ export default function Layout() {
               <span className="nearby-btn__label">Nearby</span>
             </button>
 
-            <CitySelect className="city-select--head" />
+            <CitySelect
+              id="header-city"
+              className="city-select--head"
+              onChange={handleHeaderCity}
+            />
 
             {user ? (
               <div className="user-menu" ref={menuRef}>

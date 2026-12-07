@@ -5,6 +5,7 @@
  *   npm run seed -- --force # wipe and reseed
  */
 import { db } from './index.js';
+import { config } from '../config.js';
 import { hashPassword } from '../lib/password.js';
 import {
   CITIES,
@@ -104,6 +105,24 @@ const DESCRIPTIONS = [
 const OTHER_SUPPLIER_NAMES = ['Ramesh Shetty', 'Naveen Verma', 'Sanjay Patel', 'Rakesh Naidu', 'Kiran Joshi', 'Mohan Pillai'];
 
 export async function seed({ force = false } = {}) {
+  if (config.isProd) {
+    throw new Error(
+      'Demo seeding is disabled in production. Use scripts/bootstrap-admin.mjs and create real accounts through registration.',
+    );
+  }
+  if (!config.seedPassword) {
+    throw new Error(
+      'SEED_PASSWORD is required for development demo seeding. Set it in server/.env (never commit it).',
+    );
+  }
+  if (
+    config.seedPassword.length < 8 ||
+    !/[A-Za-z]/.test(config.seedPassword) ||
+    !/[0-9]/.test(config.seedPassword)
+  ) {
+    throw new Error('SEED_PASSWORD must be at least 8 characters and include a letter and a number.');
+  }
+
   await db.migrate();
   const existing = await db.scalar('SELECT count(*)::int AS c FROM users');
 
@@ -120,13 +139,13 @@ export async function seed({ force = false } = {}) {
     `);
   }
 
-  console.log('[seed] hashing demo passwords…');
-  const demoHash = await hashPassword(SEED_ACCOUNTS.contractor.password);
-  const adminHash = await hashPassword(SEED_ACCOUNTS.admin.password);
+  console.log('[seed] hashing development demo password…');
+  const demoHash = await hashPassword(config.seedPassword);
 
   // ---------------------------------------------------------------- users
+  // Deliberately no administrator. Production administrators are created with
+  // the explicit bootstrap script, which generates a one-time password.
   const userRows = [
-    [SEED_ACCOUNTS.admin.name, SEED_ACCOUNTS.admin.email, adminHash, 'admin', '+91 98450 11002', 'Bengaluru', 'BuildPrice'],
     [SEED_ACCOUNTS.contractor.name, SEED_ACCOUNTS.contractor.email, demoHash, 'contractor', '+91 98861 44520', 'Bengaluru', 'RK Constructions'],
   ];
 

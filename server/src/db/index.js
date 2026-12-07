@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,40 @@ import { config } from '../config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
+const SERVER_DIR = path.resolve(__dirname, '..', '..');
+
+/**
+ * Build the TLS options for node-postgres. Certificate verification is always
+ * enabled. `DATABASE_SSL_CA` may contain a PEM certificate or a path to one when
+ * the provider's CA is not trusted by the host's system store.
+ */
+export function postgresSslOptions() {
+  if (!config.databaseSsl) return undefined;
+  const configured = config.databaseSslCa.trim();
+  if (!configured) return { rejectUnauthorized: true };
+  const pem = configured.includes('-----BEGIN CERTIFICATE-----')
+    ? configured.replace(/\\n/g, '\n')
+    : readFileSync(path.resolve(SERVER_DIR, configured), 'utf8');
+  return { rejectUnauthorized: true, ca: pem };
+}
+
+/**
+ * A connection string can carry `sslmode=no-verify`, which node-postgres would
+ * translate into `rejectUnauthorized: false`. When we manage TLS explicitly,
+ * remove those parameters so the URL cannot weaken the connection policy.
+ */
+export function postgresConnectionString(raw = config.databaseUrl) {
+  if (!config.databaseSsl || !raw) return raw;
+  try {
+    const url = new URL(raw);
+    for (const key of ['sslmode', 'ssl', 'sslrootcert', 'sslcert', 'sslkey']) {
+      url.searchParams.delete(key);
+    }
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
 
 /**
  * One tiny data layer with two interchangeable engines:
@@ -17,10 +52,18 @@ const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 
 let engine;
 
+// Production must use a real PostgreSQL connection (Supabase/Render/…). The
+// PGlite engine is a local-development convenience and must never silently back
+// a production deployment: on a serverless host its filesystem is read-only and
+// on any host it would quietly fork the dataset from the managed database.
+if (config.isProd && !config.databaseUrl) {
+  throw new Error('DATABASE_URL must be set in production; the local PGlite engine is not allowed.');
+}
+
 if (config.databaseUrl) {
   const pool = new pg.Pool({
-    connectionString: config.databaseUrl,
-    ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+    connectionString: postgresConnectionString(),
+    ssl: postgresSslOptions(),
     max: Number(process.env.PG_POOL_MAX || 10),
   });
   pool.on('error', (err) => console.error('[db] idle client error:', err.message));

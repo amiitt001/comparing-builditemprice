@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from '../db/index.js';
 import { asyncHandler, notFound } from '../lib/errors.js';
 import { requireAuth } from '../lib/auth.js';
+import { requireId } from '../lib/validate.js';
 
 const router = Router();
 
@@ -43,7 +44,7 @@ router.get(
 router.post(
   '/:supplierId',
   asyncHandler(async (req, res) => {
-    const supplierId = Number(req.params.supplierId);
+    const supplierId = requireId(req.params.supplierId, 'supplier id');
     const supplier = await db.one('SELECT id FROM suppliers WHERE id = $1', [supplierId]);
     if (!supplier) throw notFound('Supplier not found');
 
@@ -60,7 +61,7 @@ router.delete(
   asyncHandler(async (req, res) => {
     await db.query('DELETE FROM bookmarks WHERE user_id = $1 AND supplier_id = $2', [
       req.auth.userId,
-      Number(req.params.supplierId),
+      requireId(req.params.supplierId, 'supplier id'),
     ]);
     res.json({ data: { bookmarked: false } });
   }),

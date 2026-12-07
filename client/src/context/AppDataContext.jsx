@@ -8,6 +8,11 @@ export function AppDataProvider({ children }) {
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Cities have their own endpoint and state: a slow/failed catalogue query must
+  // not leave every city picker on the site empty.
+  const [cityList, setCityList] = useState([]);
+  const [citiesLoading, setCitiesLoading] = useState(true);
+  const [citiesError, setCitiesError] = useState(null);
   const [city, setCityState] = useState(() => {
     try {
       return localStorage.getItem(CITY_KEY) || '';
@@ -29,9 +34,23 @@ export function AppDataProvider({ children }) {
     }
   }, []);
 
+  const loadCities = useCallback(async () => {
+    setCitiesLoading(true);
+    try {
+      const data = await get('/meta/cities', { auth: false });
+      setCityList(data?.cities || []);
+      setCitiesError(null);
+    } catch (err) {
+      setCitiesError(err);
+    } finally {
+      setCitiesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     load();
-  }, [load]);
+    loadCities();
+  }, [load, loadCities]);
 
   const setCity = useCallback((next) => {
     setCityState(next || '');
@@ -51,11 +70,15 @@ export function AppDataProvider({ children }) {
       reload: load,
       city,
       setCity,
-      cities: meta?.cities || [],
+      // The dedicated endpoint wins; /meta remains a fallback for older APIs.
+      cities: cityList.length ? cityList : meta?.cities || [],
+      citiesLoading,
+      citiesError,
+      reloadCities: loadCities,
       categories: meta?.categories || [],
       stats: meta?.stats || null,
     }),
-    [meta, loading, error, load, city, setCity],
+    [meta, loading, error, load, cityList, citiesLoading, citiesError, loadCities, city, setCity],
   );
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;

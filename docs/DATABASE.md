@@ -59,18 +59,22 @@ PORT=4000
 
 DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
 DATABASE_SSL=true
+# Supabase's public root CA is committed under server/certs.
+DATABASE_SSL_CA=certs/supabase-prod-ca-2021.crt
 PG_POOL_MAX=10
 
-JWT_SECRET=replace-with-a-long-random-string
+# Generate with: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+JWT_SECRET=
 JWT_EXPIRES_IN=7d
 
 CLIENT_ORIGIN=http://localhost:5173
-AUTO_SEED=true
-SEED_PASSWORD=Demo@12345
+AUTO_SEED=false
+# Required only if you explicitly enable development demo seeding.
+SEED_PASSWORD=
 ```
 
-`DATABASE_SSL=true` is required for Supabase. Leave `PGLITE_DATA_DIR` unused while
-`DATABASE_URL` is set.
+`DATABASE_SSL=true` is required for Supabase. Certificate verification is always enabled.
+Leave `PGLITE_DATA_DIR` unused while `DATABASE_URL` is set.
 
 ## 4. Check the connection, then create the schema
 
@@ -85,15 +89,17 @@ npm run db:check -- --apply # apply schema.sql (CREATE ... IF NOT EXISTS only)
 if `DROP` or `TRUNCATE` is present, and `schema.sql` itself only creates objects, so existing
 tables and rows are left untouched.
 
-Then seed the demo catalogue (only once connection and schema are confirmed):
+Then, for a development/demo database only, seed the catalogue after setting a unique
+`SEED_PASSWORD` in `server/.env` (there is no default):
 
 ```powershell
 npm run seed
 ```
 
-The seed applies `server/src/db/schema.sql` with `CREATE TABLE IF NOT EXISTS`, then truncates and
-rebuilds the demo catalogue (18 users, 72 suppliers, 33 materials, 1,050 listings, 10,500 price
-points, 620 comparisons, 20 inquiries). It is idempotent.
+The seed applies `server/src/db/schema.sql` with `CREATE TABLE IF NOT EXISTS`, then builds the demo
+catalogue (72 suppliers, 33 materials, 1,050 listings, 10,500 price points, 620 comparisons, 20
+inquiries) plus contractor/supplier demo logins. It creates no administrator. Production refuses to
+run demo seeding.
 
 To create the schema without touching data, start the server once — `initDb()` applies the schema
 on boot — or run a one-off:

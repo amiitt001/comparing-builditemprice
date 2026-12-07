@@ -21,12 +21,18 @@ export const errorHandler = (err, req, res, _next) => {
     });
   }
 
-  // Postgres constraint violations we can explain nicely.
+  // Postgres constraint violations. Log non-sensitive shape information for
+  // operators, but never forward SQL text, constraint names or row values to the
+  // client: they can disclose schema details and user data.
   if (['23505', '23514', '23503', '22001'].includes(err.code)) {
+    console.error('[db] constraint violation', {
+      code: err.code,
+      constraint: err.constraint,
+      table: err.table,
+    });
     return res.status(400).json({
       error: {
         message: 'That value could not be saved. Please check the form and try again.',
-        details: { _: err.detail || err.message },
       },
     });
   }

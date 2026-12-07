@@ -2,12 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { asyncHandler, badRequest, conflict, notFound } from '../lib/errors.js';
-import { requireRole } from '../lib/auth.js';
-import { parse, validateBody } from '../lib/validate.js';
+import { requirePasswordChanged, requireRole } from '../lib/auth.js';
+import { parse, requireId, validateBody } from '../lib/validate.js';
 import { round1 } from '../lib/geo.js';
 
 const router = Router();
-router.use(requireRole('admin'));
+router.use(requireRole('admin'), requirePasswordChanged);
 
 router.get(
   '/overview',
@@ -253,7 +253,7 @@ router.patch(
   '/users/:id/status',
   validateBody(z.object({ status: z.enum(['active', 'suspended']) })),
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = requireId(req.params.id, 'user id');
     if (id === req.auth.userId) throw badRequest('You cannot change the status of your own account');
 
     if (req.body.status === 'suspended') {
@@ -575,7 +575,7 @@ router.patch(
     const supplier = await db.one(
       `UPDATE suppliers SET verified = $1, verified_at = CASE WHEN $1 THEN now() ELSE NULL END
        WHERE id = $2 RETURNING id, company_name, verified, verified_at`,
-      [req.body.verified, Number(req.params.id)],
+      [req.body.verified, requireId(req.params.id, 'supplier id')],
     );
     if (!supplier) throw notFound('Supplier not found');
     res.json({ data: { supplier } });

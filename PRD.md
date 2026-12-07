@@ -468,18 +468,23 @@ search terms, filter usage, zero-result searches, inquiry modal abandonment.
 
 ## 21. Appendix
 
-### Demo accounts
+### Development accounts and administrator bootstrap
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Contractor | `contractor@buildprice.in` | `Demo@12345` |
-| Supplier | `supplier@buildprice.in` | `Demo@12345` |
-| Admin | `admin@buildprice.in` | `Admin@12345` |
+The development seed creates contractor and supplier demo logins with the operator-supplied
+`SEED_PASSWORD`; no password is committed to this document. It deliberately creates no
+administrator. Bootstrap the first administrator with a random one-time password:
+
+```bash
+ADMIN_EMAIL=you@example.in npm run admin:bootstrap
+```
+
+The admin panel stays locked until that password is changed from **Account settings**. Production
+refuses demo seeding. See the deployment guide for retiring legacy demo accounts.
 
 ### Seed snapshot
 
 72 suppliers (47 verified) · 33 materials · 9 categories · 12 cities · 1,050 listings · 10,500
-price-history points · 620 comparisons · 20 inquiries · 18 users.
+price-history points · 620 comparisons · 20 inquiries · 17 demo users (no administrator).
 
 ### Glossary
 

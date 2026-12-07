@@ -2,6 +2,7 @@
   "name": "buildprice-portal",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "BuildPrice - Construction Material Price Comparison Portal",
   "workspaces": [
     "server",
@@ -12,7 +13,10 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
+    "admin:bootstrap": "npm run admin:bootstrap -w server",
+    "demo:retire": "npm run demo:retire -w server",
     "db:check": "npm run db:check -w server",
+    "db:init": "npm run db:init -w server",
     "db:migrate": "npm run db:migrate -w server",
     "test": "npm run test -w server",
     "test:browser:api": "node server/scripts/browser-api.mjs",

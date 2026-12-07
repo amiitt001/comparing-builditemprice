@@ -21,6 +21,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email));
 -- logout or a password change instantly revokes all outstanding tokens.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version integer NOT NULL DEFAULT 0;
 
+-- First-run administrator bootstrap (additive migration). The bootstrap script
+-- creates an admin with a randomly generated one-time password and sets this
+-- flag. Admin routes stay locked until the password is changed from /account.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false;
+
 -- Google sign-in (additive migration). `google_sub` stores the stable Google
 -- subject ("sub") claim that identifies the account at Google. It is nullable so
 -- email/password users are unaffected, and unique so one Google identity maps to
@@ -35,6 +40,40 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_idx ON users (google_sub) WHE
 -- truth for "not verified" — the client is never trusted for this. Existing rows
 -- keep NULL so nobody is marked verified by running this migration.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz;
+
+-- OTP request metadata. Twilio Verify generates and holds the actual 6-digit
+-- code, so no plaintext or hashed OTP is ever stored here. This table keeps the
+-- non-sensitive lifecycle state needed to enforce BuildPrice's own policy across
+-- every API instance: when a code was sent, how many times it was tried, and
+-- whether it has already been consumed. One active request per account+number.
+CREATE TABLE IF NOT EXISTS phone_otp_requests (
+  id          serial PRIMARY KEY,
+  user_id     integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  phone       text NOT NULL,
+  sent_at     timestamptz NOT NULL DEFAULT now(),
+  attempts    integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  verified_at timestamptz,
+  UNIQUE (user_id, phone)
+);
+
+CREATE INDEX IF NOT EXISTS phone_otp_requests_user_sent_idx
+  ON phone_otp_requests (user_id, sent_at);
+CREATE INDEX IF NOT EXISTS phone_otp_requests_phone_sent_idx
+  ON phone_otp_requests (phone, sent_at);
+
+-- One row per provider send. The active request above is upserted on resend, so
+-- a separate append-only log is needed for a real rolling hourly send cap.
+CREATE TABLE IF NOT EXISTS phone_otp_send_log (
+  id      serial PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  phone   text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS phone_otp_send_log_user_sent_idx
+  ON phone_otp_send_log (user_id, sent_at);
+CREATE INDEX IF NOT EXISTS phone_otp_send_log_phone_sent_idx
+  ON phone_otp_send_log (phone, sent_at);
 
 CREATE TABLE IF NOT EXISTS suppliers (
   id                  serial PRIMARY KEY,

@@ -139,32 +139,53 @@ function readToken(req) {
   return cookie ? { token: cookie, fromCookie: true } : { token: null, fromCookie: false };
 }
 
+async function verifySession(token, fromCookie) {
+  const payload = jwt.verify(token, config.jwtSecret, {
+    algorithms: ['HS256'],
+    issuer: config.jwtIssuer,
+  });
+  const userId = Number(payload.sub);
+  if (!Number.isInteger(userId) || userId <= 0) return null;
+
+  // Server-side session checks: the account must still be active and the
+  // token's session version must match the user's current one. This is what
+  // makes logout and suspension take effect immediately.
+  const user = await db.one(
+    'SELECT id, role, status, session_version, must_change_password FROM users WHERE id = $1',
+    [userId],
+  );
+  if (!user || user.status !== 'active') return null;
+  if (Number(payload.ver ?? 0) !== Number(user.session_version ?? 0)) return null;
+
+  return {
+    userId: user.id,
+    role: user.role,
+    mustChangePassword: Boolean(user.must_change_password),
+    fromCookie,
+  };
+}
+
 export async function attachUser(req, _res, next) {
   const { token, fromCookie } = readToken(req);
-  if (!token) return next();
+  const candidates = [];
+  if (token) candidates.push({ token, fromCookie });
+  // A stale Authorization header must not hide a still-valid session cookie.
+  const cookie = req.cookies?.[config.cookieName];
+  if (cookie && cookie !== token) candidates.push({ token: cookie, fromCookie: true });
+  if (!candidates.length) return next();
 
-  try {
-    const payload = jwt.verify(token, config.jwtSecret, {
-      algorithms: ['HS256'],
-      issuer: config.jwtIssuer,
-    });
-    const userId = Number(payload.sub);
-    if (!Number.isInteger(userId) || userId <= 0) return next();
-
-    // Server-side session checks: the account must still be active and the
-    // token's session version must match the user's current one. This is what
-    // makes logout and suspension take effect immediately.
-    const user = await db.one(
-      'SELECT id, role, status, session_version FROM users WHERE id = $1',
-      [userId],
-    );
-    if (!user || user.status !== 'active') return next();
-    if (Number(payload.ver ?? 0) !== Number(user.session_version ?? 0)) return next();
-
-    req.auth = { userId: user.id, role: user.role, fromCookie };
-  } catch {
-    req.auth = null;
+  for (const candidate of candidates) {
+    try {
+      const auth = await verifySession(candidate.token, candidate.fromCookie);
+      if (auth) {
+        req.auth = auth;
+        return next();
+      }
+    } catch {
+      // Try the next credential source before giving up.
+    }
   }
+  req.auth = null;
   return next();
 }
 
@@ -181,4 +202,18 @@ export function requireRole(...roles) {
     }
     return next();
   };
+}
+
+/**
+ * Block privileged routes until a bootstrapped administrator has replaced the
+ * one-time password. The auth endpoints remain reachable so the account page can
+ * complete the change; every admin API is gated here.
+ */
+export function requirePasswordChanged(req, _res, next) {
+  if (!req.auth?.mustChangePassword) return next();
+  return next(
+    new HttpError(403, 'Change your password before accessing the admin panel.', {
+      code: 'password_change_required',
+    }),
+  );
 }

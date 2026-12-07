@@ -23,13 +23,26 @@ function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (hash) {
-      const el = document.getElementById(hash.slice(1));
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
+      let attempts = 0;
+      let timer;
+      // Sections such as #saved and #catalogue render only after their API
+      // data arrives, so retry briefly instead of scrolling to the top.
+      const scrollToHash = () => {
+        const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (attempts < 20) {
+          attempts += 1;
+          timer = window.setTimeout(scrollToHash, 100);
+        }
+      };
+      scrollToHash();
+      return () => window.clearTimeout(timer);
     }
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    return undefined;
   }, [pathname, hash]);
   return null;
 }
@@ -48,7 +61,13 @@ function Protected({ roles, children }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
+  }
+
+  // A bootstrapped admin receives a one-time password. Keep them on the account
+  // page until it has been replaced; the API blocks admin routes as well.
+  if (user.mustChangePassword && location.pathname !== '/account') {
+    return <Navigate to="/account" replace />;
   }
 
   if (roles && !roles.includes(user.role)) {

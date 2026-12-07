@@ -5,13 +5,7 @@ import { useToast } from '../context/ToastContext';
 import Logo from '../components/Logo';
 import GoogleButton, { googleErrorMessage } from '../components/GoogleButton';
 import { Field } from '../components/ui';
-import { ArrowRight, CheckIcon, ShieldIcon, TrendIcon } from '../components/Icons';
-
-const DEMOS = [
-  { role: 'Contractor', email: 'contractor@buildprice.in', password: 'Demo@12345' },
-  { role: 'Supplier', email: 'supplier@buildprice.in', password: 'Demo@12345' },
-  { role: 'Admin', email: 'admin@buildprice.in', password: 'Admin@12345' },
-];
+import { ArrowRight, CheckIcon, TrendIcon } from '../components/Icons';
 
 const homeFor = (role) => (role === 'admin' ? '/admin' : role === 'supplier' ? '/supplier' : '/dashboard');
 
@@ -117,26 +111,6 @@ export default function Login() {
           <p className="auth__switch">
             New to BuildPrice? <Link to="/register">Create an account</Link>
           </p>
-
-          <div className="demo-box">
-            <div className="demo-box__head">
-              <ShieldIcon size={16} />
-              <strong>Demo accounts</strong>
-              <span>Click to fill</span>
-            </div>
-            <div className="demo-box__grid">
-              {DEMOS.map((d) => (
-                <button
-                  key={d.role}
-                  type="button"
-                  onClick={() => setForm({ email: d.email, password: d.password })}
-                >
-                  <strong>{d.role}</strong>
-                  <span>{d.email}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </main>
     </div>

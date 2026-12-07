@@ -98,8 +98,16 @@ http.interceptors.response.use(
       window.dispatchEvent(new CustomEvent('buildprice:unauthorized'));
     }
 
-    const message = data?.error?.message || `Request failed (${status})`;
-    return Promise.reject(new ApiError(message, status, data?.error?.details));
+    // A dead/upstream-failed API is often answered by the dev proxy with an
+    // HTML page instead of our JSON envelope. Never show the raw body (or the
+    // opaque "Request failed (500)") to the person filling in a form.
+    const payload = data && typeof data === 'object' ? data : null;
+    const message =
+      payload?.error?.message ||
+      (status >= 500
+        ? 'The service is temporarily unavailable. Please try again in a moment.'
+        : `Request failed (${status})`);
+    return Promise.reject(new ApiError(message, status, payload?.error?.details));
   },
 );
 

@@ -71,6 +71,7 @@ export default function Account() {
         currentPassword: passwords.currentPassword,
         newPassword: passwords.newPassword,
       });
+      await refresh();
       setPasswords({ currentPassword: '', newPassword: '', confirm: '' });
       success('Password changed. Use the new password next time you sign in.');
     } catch (err) {
@@ -104,6 +105,15 @@ export default function Account() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="container">
+        {user?.mustChangePassword && (
+          <div className="alert alert--error" role="alert">
+            Your administrator account is using a one-time password. Change it below before
+            accessing the admin panel.
+          </div>
+        )}
       </div>
 
       <div className="container page account-layout">

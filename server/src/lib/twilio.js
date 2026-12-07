@@ -52,20 +52,61 @@ function verifyService() {
 const TWILIO_ERRORS = {
   21608: [
     400,
-    'This number is not verified on the Twilio trial account. Add it under Verified Caller IDs in Twilio, or upgrade the account to message any number.',
+    'This number is not approved for the Twilio Verify trial. Add it as a verified recipient in Twilio Console → Verify → Try out Verify → Send a verification → To, or upgrade the Twilio account.',
   ],
   21211: [400, "That mobile number doesn't look valid. Check the number and try again."],
   60200: [400, "That mobile number doesn't look valid. Check the number and try again."],
   21408: [400, 'SMS to this country is not enabled on the Twilio account.'],
   21610: [400, 'This number has opted out of messages from this sender.'],
+  21614: [400, "That mobile number can't receive SMS messages. Check the number and try again."],
+  21612: [400, "That phone number can't be reached by SMS right now. Check the number and try again."],
   60202: [400, 'Too many incorrect codes. Request a new code and try again.'],
   60203: [429, 'Too many codes requested for this number. Please try again later.'],
-  20404: [400, 'This code has expired. Request a new one.'],
+  60212: [429, 'Too many verification requests are in progress for this number. Please wait a moment and try again.'],
+  60410: [429, 'Too many verification attempts were made for this number. Please wait a while and try again.'],
+  60229: [429, 'Too many verification attempts were made for this number. Please wait a while and try again.'],
+  60605: [400, 'SMS verification is not available for this number or region on the configured Twilio account.'],
+  60204: [502, "The SMS verification service is misconfigured. Please contact support."],
   20003: [502, 'The SMS provider rejected our credentials. Please contact support.'],
 };
 
+function sanitizeProviderMessage(value) {
+  return String(value ?? '')
+    .replace(/\b(?:AC|SK|VA)[0-9a-f]{32}\b/gi, '[redacted-sid]')
+    .replace(/\+?\d[\d()\-\s]{6,}\d/g, '[redacted-phone]')
+    .replace(/[A-Za-z0-9_\-]{32,}/g, '[redacted-token]')
+    .slice(0, 240);
+}
+
+function logTwilioError(err, phase) {
+  // Diagnostic log for operators only. Never log OTP codes, tokens, secrets,
+  // full phone numbers, or request bodies. The message is sanitized defensively.
+  const code = err?.code ?? null;
+  const status = err?.status ?? err?.statusCode ?? null;
+  const name = err?.name || 'Error';
+  const message = sanitizeProviderMessage(err?.message);
+  const moreInfo = sanitizeProviderMessage(err?.moreInfo);
+  console.error('[twilio][verify] request failed', {
+    phase,
+    code,
+    status,
+    name,
+    message,
+    moreInfo,
+  });
+}
+
 function toHttpError(err, phase) {
-  const mapped = TWILIO_ERRORS[Number(err?.code)];
+  const code = Number(err?.code);
+  logTwilioError(err, phase);
+  // Twilio uses 20404 for "resource not found". On a verification check that
+  // means the code is no longer available (expired/never issued), but on a send
+  // it means the Verify Service or another resource is missing. Never tell a
+  // person their code expired when no code was sent.
+  if (code === 20404 && phase === 'check') {
+    return new HttpError(400, 'This code has expired. Request a new one.');
+  }
+  const mapped = TWILIO_ERRORS[code];
   if (mapped) return new HttpError(mapped[0], mapped[1]);
   const fallback =
     phase === 'send'
@@ -77,7 +118,14 @@ function toHttpError(err, phase) {
 /** Ask Twilio to text a one-time code to `phone` (already E.164). */
 export async function sendOtp(phone) {
   try {
-    const verification = await verifyService().verifications.create({ to: phone, channel: 'sms' });
+    // Twilio Verify generates, stores and expires the OTP; BuildPrice never
+    // generates, persists or logs the code. The service's configured name/SMS
+    // template is used (customFriendlyName is intentionally omitted because some
+    // Verify services reject it with error 60204).
+    const verification = await verifyService().verifications.create({
+      to: phone,
+      channel: 'sms',
+    });
     // Only the non-sensitive status is surfaced; `sid` is Twilio's own id and is
     // never returned to the client. No OTP is present in this response.
     return { status: verification.status, channel: verification.channel };

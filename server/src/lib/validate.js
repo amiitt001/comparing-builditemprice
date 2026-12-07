@@ -30,3 +30,10 @@ export function parse(schema, data, message = 'Invalid request') {
 }
 
 export const idParam = z.coerce.number().int().positive();
+
+/** Parse a positive integer route parameter, returning a clean 400 for junk. */
+export function requireId(value, label = 'id') {
+  const parsed = idParam.safeParse(value);
+  if (!parsed.success) throw badRequest(`Invalid ${label}`);
+  return parsed.data;
+}

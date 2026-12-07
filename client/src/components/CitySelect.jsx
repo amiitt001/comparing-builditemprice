@@ -7,8 +7,9 @@ export default function CitySelect({ id = 'city', value, onChange, includeAll = 
   const selected = controlled ? value : city;
 
   const handle = (e) => {
-    if (controlled) onChange?.(e.target.value);
-    else setCity(e.target.value);
+    const next = e.target.value;
+    if (!controlled) setCity(next);
+    onChange?.(next);
   };
 
   return (

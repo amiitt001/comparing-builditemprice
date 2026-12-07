@@ -24,7 +24,7 @@ const homeFor = (role) =>
 
 export default function Register() {
   const { register, user } = useAuth();
-  const { cities } = useAppData();
+  const { cities, citiesLoading, citiesError, reloadCities } = useAppData();
   const { success } = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -63,11 +63,30 @@ export default function Register() {
 
   const submit = async (e) => {
     e.preventDefault();
-    setErrors({});
-    if (!form.terms) {
-      setErrors({ terms: 'Please accept the terms to continue' });
-      return;
+    const found = {};
+    if (!form.name.trim()) found.name = 'Enter your full name';
+    if (!form.email.trim()) found.email = 'Enter your email address';
+    if (form.phone && !isValidE164(form.phone)) {
+      found.phone = 'Enter a valid phone number with country code';
     }
+    if (!form.city) found.city = 'Select your city';
+    else if (!cities.some((c) => c.city.toLowerCase() === form.city.toLowerCase())) {
+      found.city = 'Choose a city from the list';
+    }
+    if (
+      form.password.length < 8 ||
+      !/[A-Za-z]/.test(form.password) ||
+      !/[0-9]/.test(form.password)
+    ) {
+      found.password = 'At least 8 characters, with a letter and a number';
+    }
+    if (role === 'supplier' && form.gstin.length > 20) {
+      found.gstin = 'GSTIN must be 20 characters or fewer';
+    }
+    if (!form.terms) found.terms = 'Please accept the terms to continue';
+    setErrors(found);
+    if (Object.keys(found).length) return;
+
     setSaving(true);
     redirectBlocked.current = true; // this handler owns navigation from here on
     try {
@@ -253,14 +272,36 @@ export default function Register() {
                 />
               </Field>
               <Field label="City" htmlFor="reg-city" error={errors.city} required>
-                <select id="reg-city" value={form.city} onChange={set('city')} required>
-                  <option value="">Select your city</option>
+                <select
+                  id="reg-city"
+                  value={form.city}
+                  onChange={set('city')}
+                  disabled={citiesLoading || Boolean(citiesError) || !cities.length}
+                  required
+                >
+                  <option value="">
+                    {citiesLoading
+                      ? 'Loading cities…'
+                      : citiesError
+                        ? 'Cities unavailable'
+                        : cities.length
+                          ? 'Select your city'
+                          : 'No cities available'}
+                  </option>
                   {cities.map((c) => (
                     <option key={c.city} value={c.city}>
                       {c.city}, {c.state}
                     </option>
                   ))}
                 </select>
+                {citiesError && (
+                  <div className="field__error">
+                    Could not load cities. {citiesError.message}{' '}
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={reloadCities}>
+                      Retry
+                    </button>
+                  </div>
+                )}
               </Field>
             </div>
 
@@ -315,7 +356,11 @@ export default function Register() {
             </label>
             {errors.terms && <p className="field__error">{errors.terms}</p>}
 
-            <button type="submit" className="btn btn--primary btn--block btn--lg" disabled={saving}>
+            <button
+              type="submit"
+              className="btn btn--primary btn--block btn--lg"
+              disabled={saving || citiesLoading || Boolean(citiesError) || !cities.length}
+            >
               {saving ? 'Creating account…' : role === 'supplier' ? 'Create supplier account' : 'Create account'}
               {!saving && <ArrowRight size={17} />}
             </button>

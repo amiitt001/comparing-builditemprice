@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { db } from '../db/index.js';
 import { requireAuth } from '../lib/auth.js';
 import { asyncHandler, badRequest, HttpError, notFound } from '../lib/errors.js';
@@ -11,79 +12,104 @@ import { isTwilioConfigured, sendOtp, verifyOtp } from '../lib/twilio.js';
  * Phone verification (Twilio Verify SMS OTP).
  *
  * Mounted at /api/auth/phone and guarded by the same session middleware as the
- * rest of the API. Nothing here introduces a second auth system: a signed-in
- * account proves ownership of a mobile number, and only a Twilio `approved`
- * result ever writes `phone` / `phone_verified_at`.
+ * rest of the API. Twilio generates, delivers, expires and checks the 6-digit
+ * code; this module never sees, stores or logs the code itself. The
+ * `phone_otp_requests` table keeps only non-sensitive lifecycle metadata so the
+ * BuildPrice policy (5-minute expiry, 30–60s resend cooldown, max five incorrect
+ * attempts, one-time use) is enforced by our own API on every instance.
  */
 
 const router = Router();
 
-// One SMS every 30 seconds per account, and no more than 8 in an hour. Twilio
-// Verify enforces its own limits too; this stops a signed-in account from being
-// used to spam a number with texts (which costs money and can get the sender
-// blocked). Kept in memory: a single-instance deployment needs no shared store,
-// and no OTP or phone number is persisted here.
-const RESEND_COOLDOWN_MS = Number(process.env.OTP_RESEND_COOLDOWN_MS || 30_000);
+const TTL_MS = config.otp.expirySeconds * 1000;
+const RESEND_COOLDOWN_MS = config.otp.resendCooldownSeconds * 1000;
 const SEND_WINDOW_MS = 60 * 60 * 1000;
-const MAX_SENDS_PER_WINDOW = Number(process.env.OTP_MAX_SENDS_PER_HOUR || 8);
-const VERIFY_WINDOW_MS = 15 * 60 * 1000;
-const MAX_VERIFY_ATTEMPTS = Number(process.env.OTP_MAX_VERIFY_ATTEMPTS || 10);
+const MAX_SENDS_PER_WINDOW = config.otp.maxSendsPerHour;
+const MAX_VERIFY_ATTEMPTS = config.otp.maxVerifyAttempts;
 
-const guard = new Map(); // userId -> { lastSend, sends: number[], verifies: number[] }
-
-/** @internal test-only seam — clears the throttle so checks are deterministic. */
-export function __resetPhoneGuardForTests() {
-  guard.clear();
+/** @internal test-only seam — removes OTP request metadata between checks. */
+export async function __resetPhoneGuardForTests() {
+  await db.query('DELETE FROM phone_otp_requests');
+  await db.query('DELETE FROM phone_otp_send_log');
 }
 
-function stateFor(userId) {
-  let entry = guard.get(userId);
-  if (!entry) {
-    entry = { lastSend: 0, sends: [], verifies: [] };
-    guard.set(userId, entry);
-  }
-  return entry;
+function cutoff(ms) {
+  return new Date(Date.now() - ms).toISOString();
 }
 
-function assertSendAllowed(userId) {
-  const now = Date.now();
-  const entry = stateFor(userId);
-  if (entry.lastSend && now - entry.lastSend < RESEND_COOLDOWN_MS) {
-    const retryAfterSeconds = Math.ceil((RESEND_COOLDOWN_MS - (now - entry.lastSend)) / 1000);
-    throw new HttpError(429, `Please wait ${retryAfterSeconds}s before requesting another code.`, {
-      retryAfterSeconds,
-    });
+/**
+ * Cooldown and hourly cap are checked across both the signed-in account and the
+ * destination number, so rotating numbers cannot bypass the throttle and several
+ * accounts cannot use the same endpoint to spam one person.
+ */
+async function assertSendAllowed(userId, phone) {
+  const latest = await db.one(
+    `SELECT sent_at FROM phone_otp_send_log
+      WHERE user_id = $1 OR phone = $2
+      ORDER BY sent_at DESC LIMIT 1`,
+    [userId, phone],
+  );
+  if (latest?.sent_at) {
+    const elapsed = Date.now() - new Date(latest.sent_at).getTime();
+    if (elapsed < RESEND_COOLDOWN_MS) {
+      const retryAfterSeconds = Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000);
+      throw new HttpError(429, `Please wait ${retryAfterSeconds}s before requesting another code.`, {
+        retryAfterSeconds,
+      });
+    }
   }
-  const recent = entry.sends.filter((t) => now - t < SEND_WINDOW_MS);
-  if (recent.length >= MAX_SENDS_PER_WINDOW) {
+
+  const recent = Number(
+    await db.scalar(
+      `SELECT count(*)::int AS c FROM phone_otp_send_log
+        WHERE (user_id = $1 OR phone = $2) AND sent_at >= $3`,
+      [userId, phone, cutoff(SEND_WINDOW_MS)],
+    ),
+  );
+  if (recent >= MAX_SENDS_PER_WINDOW) {
     throw new HttpError(429, 'Too many verification codes requested. Please try again later.');
   }
 }
 
-/** Record a send only after Twilio accepts it, so a rejected send is retryable. */
-function recordSend(userId) {
-  const now = Date.now();
-  const entry = stateFor(userId);
-  entry.lastSend = now;
-  entry.sends = entry.sends.filter((t) => now - t < SEND_WINDOW_MS);
-  entry.sends.push(now);
+/** Record a send only after the provider accepts it, so a rejected send is retryable. */
+async function recordSend(userId, phone) {
+  await db.query(
+    `INSERT INTO phone_otp_requests (user_id, phone, sent_at, attempts, verified_at)
+     VALUES ($1, $2, now(), 0, NULL)
+     ON CONFLICT (user_id, phone) DO UPDATE
+       SET sent_at = now(), attempts = 0, verified_at = NULL`,
+    [userId, phone],
+  );
+  await db.query('INSERT INTO phone_otp_send_log (user_id, phone) VALUES ($1, $2)', [userId, phone]);
 }
 
-function assertVerifyAllowed(userId) {
-  const now = Date.now();
-  const entry = stateFor(userId);
-  entry.verifies = entry.verifies.filter((t) => now - t < VERIFY_WINDOW_MS);
-  if (entry.verifies.length >= MAX_VERIFY_ATTEMPTS) {
-    throw new HttpError(429, 'Too many verification attempts. Please request a new code and try again.');
+function loadRequest(userId, phone) {
+  return db.one(
+    `SELECT id, sent_at, attempts, verified_at FROM phone_otp_requests
+      WHERE user_id = $1 AND phone = $2`,
+    [userId, phone],
+  );
+}
+
+function assertRequestVerifiable(request) {
+  if (!request?.sent_at) {
+    throw badRequest('Request a verification code first.', { code: 'Request a code first' });
   }
-}
-
-function recordVerifyAttempt(userId) {
-  stateFor(userId).verifies.push(Date.now());
-}
-
-function clearVerifyAttempts(userId) {
-  stateFor(userId).verifies = [];
+  if (request.verified_at) {
+    throw badRequest('That code has already been used. Request a new code.', {
+      code: 'Code already used',
+    });
+  }
+  if (Date.now() - new Date(request.sent_at).getTime() > TTL_MS) {
+    throw badRequest('That code has expired. Request a new one.', { code: 'Expired code' });
+  }
+  if (Number(request.attempts) >= MAX_VERIFY_ATTEMPTS) {
+    throw new HttpError(
+      429,
+      'Too many incorrect attempts. Request a new code and try again.',
+      { code: 'Too many attempts' },
+    );
+  }
 }
 
 function requireConfigured() {
@@ -154,6 +180,9 @@ router.get(
         phoneVerified: Boolean(user.phone_verified_at),
         phoneVerifiedAt: user.phone_verified_at ?? null,
         configured: isTwilioConfigured(),
+        expiresInSeconds: config.otp.expirySeconds,
+        resendAfterSeconds: config.otp.resendCooldownSeconds,
+        maxVerifyAttempts: config.otp.maxVerifyAttempts,
       },
     });
   }),
@@ -167,26 +196,29 @@ router.post(
     requireConfigured();
     const phone = toE164(req.body);
 
-    assertSendAllowed(req.auth.userId);
+    await assertSendAllowed(req.auth.userId, phone);
     const result = await sendOtp(phone);
-    recordSend(req.auth.userId);
+    await recordSend(req.auth.userId, phone);
 
+    // Only non-sensitive provider status is surfaced; no OTP or verification SID
+    // is ever present in the response, and morgan never logs request bodies.
     res.json({
       data: {
         phone,
         channel: 'sms',
         status: result.status,
-        expiresInSeconds: 600,
-        resendAfterSeconds: Math.ceil(RESEND_COOLDOWN_MS / 1000),
+        expiresInSeconds: config.otp.expirySeconds,
+        resendAfterSeconds: config.otp.resendCooldownSeconds,
+        maxVerifyAttempts: config.otp.maxVerifyAttempts,
       },
     });
   }),
 );
 
 /**
- * Verify a code. The account's phone and `phone_verified_at` are written only
- * when Twilio reports the check as approved — a wrong or expired code leaves the
- * row untouched.
+ * Verify a code. The provider decides whether the code is correct; our own
+ * request record decides whether it is still eligible (not expired, not used,
+ * under the attempt cap). Only an eligible + approved check writes the account.
  */
 router.post(
   '/verify-otp',
@@ -194,16 +226,26 @@ router.post(
   asyncHandler(async (req, res) => {
     requireConfigured();
     const phone = toE164(req.body);
+    const request = await loadRequest(req.auth.userId, phone);
 
-    assertVerifyAllowed(req.auth.userId);
-    recordVerifyAttempt(req.auth.userId);
+    assertRequestVerifiable(request);
 
     const result = await verifyOtp(phone, req.body.code);
     if (!result.approved) {
-      throw badRequest('That code is incorrect or has expired. Check the code and try again.', {
-        code: 'Incorrect or expired code',
+      await db.query('UPDATE phone_otp_requests SET attempts = attempts + 1 WHERE id = $1', [
+        request.id,
+      ]);
+      if (result.status === 'expired') {
+        throw badRequest('That code has expired. Request a new one.', { code: 'Expired code' });
+      }
+      throw badRequest('That code is incorrect. Check the code and try again.', {
+        code: 'Incorrect code',
       });
     }
+
+    // Consume the request *before* the profile write: a second submission of the
+    // same code is rejected even if the provider would momentarily accept it.
+    await db.query('UPDATE phone_otp_requests SET verified_at = now() WHERE id = $1', [request.id]);
 
     const user = await db.one(
       `UPDATE users SET phone = $1, phone_verified_at = now()
@@ -211,7 +253,6 @@ router.post(
       [phone, req.auth.userId],
     );
     if (!user) throw notFound('Account not found');
-    clearVerifyAttempts(req.auth.userId);
 
     res.json({
       data: {

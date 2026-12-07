@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
@@ -29,6 +29,7 @@ import {
 import { formatNumber, formatPrice, timeAgo, unitLabel } from '../lib/format';
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { city } = useAppData();
   const { active: locationActive } = useLocation();
@@ -98,6 +99,7 @@ export default function Dashboard() {
               <LocationBar
                 heading="Suppliers near you"
                 hint="Detect your location to see the closest yards and the rates they have in stock."
+                onPincode={(pin) => navigate(`/suppliers?pincode=${encodeURIComponent(pin)}`)}
               />
               {locationActive && <NearbySuppliers limit={3} showViewAll />}
             </div>

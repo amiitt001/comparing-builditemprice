@@ -4,6 +4,8 @@
 
 **Headline result:** the application is functionally sound in an isolated environment — **74/74 API integration tests** and **21/21 headless-browser checks** pass, and the production build succeeds. Seven genuine bugs were found and fixed. The **live Supabase database cannot be reached** (`ENOTFOUND postgres.ccimiwgohshkxxzhllea`), so live data/constraints and real Twilio/Google integrations remain **NEEDS MANUAL VERIFICATION**. No production data was reset, truncated, deleted or modified; no credentials were exposed; nothing was committed or pushed.
 
+> **Phase 1 remediation note (5 Dec 2026):** this document is the pre-remediation audit baseline. The working tree now addresses S1 (demo seeding/admin bootstrap), S2 (JWT secret), S3 (cookie-only session responses), D1 (verified PostgreSQL TLS) and L10/L12 (error disclosure). Current verification is **89/89 API tests**, **24/24 browser checks** and a passing production build. A later diagnostic command inadvertently displayed one database credential in local tool output; rotate that credential and update `DATABASE_URL` before relying on the live database.
+
 ---
 
 ## 1. Features Fully Working — PASS

@@ -37,7 +37,7 @@ export default function PhoneVerification({
   onVerified,
   className,
 }) {
-  const { refresh } = useAuth();
+  const { setUser } = useAuth();
   const countryId = useId();
   const phoneId = useId();
   const codeId = useId();
@@ -106,16 +106,29 @@ export default function PhoneVerification({
     setVerifying(true);
     try {
       const data = await phoneApi.verifyOtp({ phone: e164, countryCode: dial, code });
+      // The verify response is the server's authoritative confirmation. Merge
+      // it into the session user immediately instead of relying on a follow-up
+      // /me request; a transient refresh failure must not hide a successful
+      // verification or leave the inquiry gate closed until a reload.
+      setUser((current) =>
+        current
+          ? {
+              ...current,
+              phone: data?.phone || e164,
+              phoneVerified: true,
+              phoneVerifiedAt: data?.phoneVerifiedAt ?? current.phoneVerifiedAt,
+            }
+          : current,
+      );
       setStage('done');
       setNotice('');
-      await refresh?.();
       onVerified?.(data);
     } catch (err) {
       setErrors({ ...(err.details || {}), form: err.message });
     } finally {
       setVerifying(false);
     }
-  }, [code, dial, e164, onVerified, refresh]);
+  }, [code, dial, e164, onVerified, setUser]);
 
   const changeNumber = useCallback(() => {
     setStage('enter');
