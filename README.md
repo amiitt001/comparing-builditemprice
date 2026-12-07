@@ -152,8 +152,6 @@ needed for same-origin browser calls (the API still validates the `Origin` heade
 
 ```
 project2/
-├─ api/
-│  └─ index.js                  # Vercel Serverless entry (exports the Express app)
 ├─ package.json                 # npm workspaces + root scripts
 ├─ vercel.json                  # one-project Vercel build + /api/* routing + SPA fallback
 ├─ .env.example                 # root template (placeholders only)
@@ -248,47 +246,23 @@ because Express falls back to `index.html` for non-`/api` routes. Verify with
 
 ### One-project Vercel deployment (frontend + API)
 
-This repository deploys as **one Vercel project**: Vercel builds the React/Vite app from `client/`
-and runs the Express API as one Serverless Function through `api/index.js`.
+Import the repository root as a Vercel Services project. The root `vercel.json` defines
+the Vite `client` and Express `server`. The client builds static files in `client/dist`
+and handles SPA deep links. Requests to `/api` and `/api/*` go to `server/src/app.js`
+with the full request path. Each service installs its workspace from the root lockfile.
 
-- `vercel.json` sets `buildCommand` to `npm run build`, `outputDirectory` to `client/dist`, and
-  `framework` to Other (`null`). `/api/*` is rewritten to `api/index.js`; every other path falls
-  back to `/index.html` so React Router deep links work.
-- `api/index.js` exports the app from `server/src/app.js`. It never calls `app.listen()`, and it
-  never runs database migrations.
-- The frontend uses same-origin `/api` because `VITE_API_URL` is empty. Do **not** set
-  `VITE_API_URL` for this single-project deployment (and never put secrets in `VITE_*` variables).
+Leave `VITE_API_URL` empty so the browser calls the API on the same domain. The SPA
+needs no service binding. Keep database credentials, JWT signing keys and provider
+secrets in backend environment variables. Vite publishes variables prefixed with `VITE_`.
 
-Apply the schema once after the database is provisioned (additive/idempotent, does not truncate).
-Run it from a shell where `DATABASE_URL` (and `DATABASE_SSL=true` for managed Postgres) points at the
-production database; the script refuses to fall back to the local PGlite engine:
+Set `DATABASE_URL`, `DATABASE_SSL=true` and a random `JWT_SECRET` of at least 32
+characters. Use separate databases and signing keys for Preview and Production. Leave
+`AUTO_SEED` disabled. For a custom domain, set `CLIENT_ORIGIN` and `CLIENT_URL` to the
+exact HTTPS origin. Google and Twilio credentials enable their respective features.
 
-```bash
-npm run db:init
-```
-
-Vercel project settings:
-
-| Setting | Value |
-| --- | --- |
-| Framework Preset | Other |
-| Root Directory | repository root |
-| Install Command | `npm install` |
-| Build Command | `npm run build` |
-| Output Directory | `client/dist` |
-| Node.js Version | 20.x |
-| Function region | the region closest to your Supabase database, when possible |
-
-Required environment variables (Project → Settings → Environment Variables; backend values only,
-no `VITE_` prefix): `DATABASE_URL`, `DATABASE_SSL=true`, `JWT_SECRET` (32+ random characters),
-`CLIENT_ORIGIN`, `CLIENT_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`GOOGLE_CALLBACK_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`,
-`TWILIO_VERIFY_SERVICE_SID`. Optional: `DATABASE_SSL_CA`, `PG_POOL_MAX`, `JWT_EXPIRES_IN`,
-`OTP_*` policy variables. Leave `AUTO_SEED` unset/false in production.
-
-Production cookies default to `SameSite=None; Secure`, which works both same-site and cross-site
-over HTTPS; `trust proxy` is enabled so secure cookies and per-IP rate limits behave correctly
-behind Vercel's proxy.
+Initialize each managed database once by running `npm run db:init` from a shell
+configured for that database. The function entry point does not run migrations.
+Hosted Vercel session cookies default to `SameSite=Lax` and always carry `Secure`.
 
 Manual provider changes:
 
@@ -297,7 +271,7 @@ Manual provider changes:
 - **Twilio Console** → Verify: reuse the existing Verify Service. On a trial account, add the
   destination number as a verified recipient.
 
-To exercise the Vercel function routing locally, link the project and run `npx vercel dev`
+To exercise Vercel Services routing locally, run `npx vercel dev --local`
 (Vercel CLI). `npm run dev` remains the normal local workflow.
 
 ### Using a real PostgreSQL
@@ -350,10 +324,10 @@ npm run demo:retire -- --disable
 | `JWT_SECRET` | _(ephemeral in dev)_ | **Required in production** — random signing key of at least 32 characters |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
 | `JWT_ISSUER` | `buildprice` | JWT issuer claim, verified on every request |
-| `COOKIE_SAME_SITE` | `none` in prod / `lax` in dev | Session/CSRF cookie SameSite policy (`none` forces Secure) |
+| `COOKIE_SAME_SITE` | `lax` on hosted Vercel and in dev, `none` on other production hosts | Session/CSRF cookie SameSite policy (`none` forces Secure) |
 | `COOKIE_SECURE` | `true` in production | Force the Secure cookie flag (implied by SameSite=None) |
 | `COOKIE_NAME` | `bp_session` | Session cookie name |
-| `CLIENT_ORIGIN` | `http://localhost:5173` | Comma-separated allowed browser origins; `*` allows all |
+| `CLIENT_ORIGIN` | `http://localhost:5173` | Comma-separated allowed browser origins; `*` is restricted to development and tests |
 | `GOOGLE_CLIENT_ID` | _(empty)_ | Google OAuth client id; empty hides Google sign-in |
 | `GOOGLE_CLIENT_SECRET` | _(empty)_ | Google OAuth client secret (never logged or returned) |
 | `GOOGLE_CALLBACK_URL` | _(empty)_ | Must exactly match a redirect URI on the Google client |
@@ -530,8 +504,7 @@ Manual QA checklist and acceptance criteria live in [`PRD.md`](PRD.md).
 
 - **Passwords:** scrypt with per-user salt and timing-safe comparison; minimum 8 characters.
 - **Sessions:** JWT signed with a strong `JWT_SECRET` (HS256, issuer-checked), 7-day expiry, stored
-  in a secure HttpOnly `bp_session` cookie (`SameSite=Lax` in dev, `SameSite=None; Secure` in
-  production). Login and registration do not return the JWT in JSON; the SPA never stores it in
+  in a secure HttpOnly `bp_session` cookie (Secure in production, SameSite=Lax by default on Vercel). Login and registration do not return the JWT in JSON; the SPA never stores it in
   JS-readable storage. Bearer authentication remains accepted for already-issued API tokens.
 - **Administrator bootstrap:** there is no seeded admin or default password. `npm run admin:bootstrap`
   creates an admin with a random one-time password; admin APIs stay blocked until it is changed.

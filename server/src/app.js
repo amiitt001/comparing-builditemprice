@@ -63,6 +63,10 @@ app.use(express.json({ limit: '200kb' }));
 app.use(cookieParser());
 // Authentication and CSRF only matter for API traffic; scoping them to /api keeps
 // static SPA assets from triggering a session lookup per file.
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 app.use('/api', attachUser);
 app.use('/api', ensureCsrfCookie);
 
