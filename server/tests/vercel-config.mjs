@@ -11,6 +11,8 @@ Object.assign(process.env, {
   VERCEL_PROJECT_PRODUCTION_URL: 'production.example.org',
   CLIENT_ORIGIN: '',
   CLIENT_URL: '',
+  DATABASE_URL: 'postgresql://user:pass@localhost:5432/buildprice',
+  DATABASE_SSL: 'true',
   JWT_SECRET: randomBytes(48).toString('hex'),
   COOKIE_SECURE: 'false',
   COOKIE_SAME_SITE: '',
@@ -34,4 +36,18 @@ test('hosted credentialed CORS accepts only configured HTTPS origins', async () 
   process.env.CLIENT_ORIGIN = 'https://buildprice.example.org';
   const { config } = await import('../src/config.js?custom');
   assert.ok(config.clientOrigins.includes(process.env.CLIENT_ORIGIN));
+});
+
+test('bundled Supabase CA matches the PEM file on disk and works without filesystem cert', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { SUPABASE_PROD_CA_2021 } = await import('../src/db/supabaseCa.js');
+  const { db, postgresSslOptions } = await import('../src/db/index.js');
+  try {
+    const diskPem = readFileSync(new URL('../certs/supabase-prod-ca-2021.crt', import.meta.url), 'utf8');
+    assert.equal(SUPABASE_PROD_CA_2021.trim(), diskPem.trim());
+    const ssl = postgresSslOptions('/nonexistent/supabase-prod-ca-2021.crt');
+    assert.deepEqual(ssl, { rejectUnauthorized: true, ca: SUPABASE_PROD_CA_2021 });
+  } finally {
+    await db.close();
+  }
 });
