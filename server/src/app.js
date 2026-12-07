@@ -133,8 +133,9 @@ app.use('/api/meta', metaRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 // Serve the built SPA when it exists (single-service deployments: Render, Railway…).
+// On Vercel, static assets and SPA rewrites are served directly by Vercel's CDN.
 const clientDist = path.resolve(__dirname, '../../client/dist');
-if (existsSync(clientDist)) {
+if (!config.isVercel && existsSync(clientDist)) {
   app.use(express.static(clientDist, { maxAge: '1h', index: false }));
   app.get(/^(?!\/api).*/, (_req, res) => {
     res.sendFile(path.join(clientDist, 'index.html'));

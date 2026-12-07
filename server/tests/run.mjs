@@ -67,7 +67,7 @@ try {
   const { runSmoke } = await import('./smoke.mjs');
 
   db = dbModule.db;
-  server = await start();
+  server = await start({ host: '127.0.0.1' });
 
   // The demo seed intentionally creates no administrator. Create the dedicated
   // test admin explicitly, with a known test-only password and no forced change.

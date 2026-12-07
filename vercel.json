@@ -3,10 +3,12 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "client/dist",
-  "installCommand": "npm install",
+  "installCommand": "npm install --include=dev",
   "functions": {
     "api/index.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "server/certs/**",
+      "excludeFiles": "{**/node_modules/@electric-sql/pglite/**,client/dist/**}"
     }
   },
   "rewrites": [

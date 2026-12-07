@@ -203,17 +203,24 @@ project2/
 PGlite persists to `server/.data/pg`.
 
 ```bash
-# 1. install all workspace dependencies
-npm install
+# Install the locked dependencies from the repository root.
+npm ci
+```
 
-# 2. run API + Vite dev server together
-npm run dev
-# API  → http://localhost:4000
-# Web  → http://localhost:5173
+For a populated demo on a fresh checkout, copy `server/.env.example` to `server/.env`
+and set `SEED_PASSWORD` to a unique password with at least eight characters, including
+a letter and a number. Then seed once, before starting the API:
 
-# 3. optional: load the development demo catalogue
-#    Set SEED_PASSWORD in server/.env first — it has no default.
+```bash
 npm run seed
+```
+
+To start the app (also works with an empty database):
+
+```bash
+npm run dev
+# Web  → http://localhost:5173
+# API  → http://localhost:4000/api/health
 ```
 
 Demo seeding is opt-in (`AUTO_SEED=true`) and is allowed only outside production. The development
@@ -481,16 +488,21 @@ The deterministic seed (`server/src/db/seed.js`) generates:
 
 Prices are realistic Indian rates with per-city multipliers and category volatility, e.g. UltraTech
 OPC 53 at ₹401–548/bag, JSW TMT at ₹54,350–77,650/ton and river sand at ₹6,650–9,950/brass.
-`npm run seed` truncates and rebuilds the catalogue; it is idempotent.
+`npm run seed` skips a database that already contains users.
 
 ## Testing
 
 ```bash
 npm test              # self-contained: boots the API on :4100 against .data/test-pg
-npm run test:smoke    # against an already-running server on :4000 (override with BASE)
 ```
 
-`npm test` sets `NODE_ENV=test`, uses an isolated PGlite database and runs 51 checks over real HTTP:
+To run the browser suite, first stop the development servers, then run
+`npm run test:browser:api` and `npm run dev -w client` in separate terminals.
+Once the fixture API reports ready, run `npm run test:browser` in a third terminal.
+The suite uses Chrome, Chromium or Edge. Set `BROWSER_EXECUTABLE` if the browser is
+installed in a custom location.
+
+`npm test` sets `NODE_ENV=test`, uses an isolated PGlite database and runs 93 checks over real HTTP:
 
 - health, metadata and search pagination
 - material detail: offers, single lowest flag, trend, distance
@@ -557,9 +569,9 @@ Two supported topologies use the same code:
    Render PostgreSQL. A `render.yaml` blueprint is included.
 
 ```bash
-# local production rehearsal
+# With DATABASE_URL and a strong JWT_SECRET set in the server environment:
 npm run build
-NODE_ENV=production JWT_SECRET=<long-random> CLIENT_ORIGIN=http://localhost:4000 npm start
+NODE_ENV=production npm start
 ```
 
 For the Vercel topology, remember to run `npm run db:init` once against the production database;

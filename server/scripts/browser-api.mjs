@@ -44,7 +44,7 @@ await rm(DATA_DIR, { recursive: true, force: true });
 process.chdir(serverDir);
 
 const { start } = await import('../src/index.js');
-await start();
+await start({ host: '127.0.0.1' });
 
 // The development seed no longer creates an administrator. Browser fixtures need
 // one, so create a dedicated test-only admin in the disposable PGlite database.

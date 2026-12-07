@@ -6,7 +6,7 @@ import { config } from './config.js';
 import { db, initDb } from './db/index.js';
 import { seed } from './db/seed.js';
 
-async function start() {
+async function start({ host = process.env.API_HOST } = {}) {
   await initDb();
   console.log(`[db] connected using ${db.kind}`);
 
@@ -18,7 +18,7 @@ async function start() {
     }
   }
 
-  const server = app.listen(config.port, () => {
+  const server = app.listen(config.port, host, () => {
     console.log(`[api] BuildPrice listening on http://localhost:${config.port} (${config.env})`);
   });
 

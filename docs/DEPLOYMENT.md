@@ -157,7 +157,7 @@ Project settings:
 | --- | --- |
 | Framework Preset | Other |
 | Root Directory | repository root |
-| Install Command | `npm install` |
+| Install Command | `npm install --include=dev` |
 | Build Command | `npm run build` |
 | Output Directory | `client/dist` |
 | Node.js Version | 20.x |
@@ -167,7 +167,8 @@ Environment variables (Production and Preview; backend values only, no `VITE_` p
 `CLIENT_URL=https://<vercel-domain>`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `GOOGLE_CALLBACK_URL=https://<vercel-domain>/api/auth/google/callback`,
 `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `TWILIO_VERIFY_SERVICE_SID`.
-Optional: `DATABASE_SSL_CA`, `PG_POOL_MAX`, `JWT_EXPIRES_IN`, `OTP_*`. Keep `AUTO_SEED` unset/false.
+Optional: `DATABASE_SSL_CA` (supports PEM text or `certs/supabase-prod-ca-2021.crt` — bundled via `vercel.json`), `PG_POOL_MAX` (defaults to `3` on Vercel), `JWT_EXPIRES_IN`, `OTP_*`. Keep `AUTO_SEED` unset/false.
+When deployed on Vercel, `VERCEL_URL`, `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL` are automatically accepted as allowed origins and used as a fallback `CLIENT_URL` if unset, so Preview deployments work without extra configuration.
 
 Because the SPA and API share one origin, leave `VITE_API_URL` empty. If it is set, the browser
 calls that origin instead, which defeats the single-project setup. Never put backend secrets in
