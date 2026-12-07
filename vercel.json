@@ -4,7 +4,6 @@
     "client": {
       "root": "client",
       "framework": "vite",
-      "installCommand": "npm --prefix .. ci --workspace @buildprice/client --include=dev",
       "buildCommand": "npm run build",
       "outputDirectory": "dist",
       "rewrites": [
@@ -25,7 +24,6 @@
       "root": "server",
       "framework": "express",
       "entrypoint": "src/app.js",
-      "installCommand": "npm --prefix .. ci --workspace @buildprice/server --omit=dev",
       "functions": {
         "src/app.js": {
           "maxDuration": 30,
