@@ -192,6 +192,31 @@ Google Cloud Console → OAuth client → Authorised redirect URI must include e
 Twilio Verify keeps the same Verify Service; on a trial account, verify the recipient number in
 the Twilio Console before expecting real SMS delivery.
 
+### 3.3 Docker / Docker Compose (any machine or LAN device)
+
+The root [`Dockerfile`](../Dockerfile) builds the Vite SPA (`client/dist`) and serves it together
+with the Express API on port `4000`, while [`compose.yaml`](../compose.yaml) pairs it with a
+persistent PostgreSQL 17 container (`db`). On startup Express automatically applies `schema.sql`.
+
+```bash
+export JWT_SECRET="$(node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))")"
+docker compose up -d --build
+```
+
+- Open `http://localhost:4000` (or `http://<host-lan-ip>:4000` from another device on the same
+  Wi-Fi). `compose.yaml` defaults `COOKIE_SECURE=false` and `DATABASE_SSL=false` for local HTTP +
+  internal Docker Postgres; set `COOKIE_SECURE=true` (and `DATABASE_SSL=true` if using an external
+  managed database) when publishing behind HTTPS.
+- Bootstrap the first administrator inside the running container:
+  ```bash
+  docker compose exec -e ADMIN_EMAIL=you@example.in app npm run admin:bootstrap
+  ```
+- Optional demo catalogue for local evaluation (requires `NODE_ENV=development` and an explicit
+  `SEED_PASSWORD`):
+  ```bash
+  docker compose run --rm -e NODE_ENV=development -e SEED_PASSWORD=DemoPass123 app npm run seed
+  ```
+
 ---
 
 ## 4. Post-deploy verification checklist

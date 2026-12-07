@@ -1,0 +1,13 @@
+.git
+.gitignore
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+**/.data
+**/.pgdata
+client/dist
+graphify-out
+coverage
+*.log
+

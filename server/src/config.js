@@ -127,9 +127,9 @@ export const config = {
   isVercel: Boolean(process.env.VERCEL),
   port: Number(process.env.PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || '',
-  // TLS is mandatory in production. Local development may opt out to reach a
-  // plain local PostgreSQL instance; verification remains on whenever TLS is used.
-  databaseSsl: isProd ? true : bool(process.env.DATABASE_SSL, false),
+  // TLS is mandatory on hosted Vercel and defaults to on in production. Self-hosted
+  // containers talking to an internal Docker Postgres network may explicitly opt out.
+  databaseSsl: hostedVercel ? true : bool(process.env.DATABASE_SSL, isProd),
   // Optional PEM certificate (or path to one) for managed Postgres providers
   // whose CA is not in the system trust store. TLS verification is always on.
   databaseSslCa: process.env.DATABASE_SSL_CA || '',
@@ -149,7 +149,10 @@ export const config = {
   // the callback path so it is only ever sent to the endpoint that consumes it.
   oauthCookieName: 'bp_oauth',
   cookieSameSite,
-  cookieSecure: isProd || cookieSameSite === 'none' || bool(process.env.COOKIE_SECURE),
+  cookieSecure:
+    hostedVercel ||
+    cookieSameSite === 'none' ||
+    (process.env.COOKIE_SECURE !== undefined ? bool(process.env.COOKIE_SECURE, isProd) : isProd),
   clientOrigins,
   // Canonical browser origin the API redirects back to after an OAuth round-trip.
   // Never `*` (which is meaningless as a redirect target); fall back to Vercel's

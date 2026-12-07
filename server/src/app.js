@@ -37,11 +37,14 @@ app.disable('x-powered-by');
  * credentials). Outside production any localhost port is also accepted so the
  * Vite dev server keeps working if it falls back to another port.
  */
+const DEV_LOCAL_ORIGIN =
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+
 function isAllowedOrigin(origin) {
   if (!origin) return true; // non-browser clients (curl, server-to-server, tests)
   const allowed = config.clientOrigins;
   if (allowed.includes('*') || allowed.includes(origin)) return true;
-  if (!config.isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  if (!config.isProd && DEV_LOCAL_ORIGIN.test(origin)) return true;
   return false;
 }
 
