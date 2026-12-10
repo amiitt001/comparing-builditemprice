@@ -114,6 +114,13 @@ export default function Account() {
             accessing the admin panel.
           </div>
         )}
+        {user && !user.mustChangePassword && (!user.city || !user.phone) && (
+          <div className="alert alert--info" role="status">
+            Complete your profile: {!user.city ? 'select your city' : ''}
+            {!user.city && !user.phone ? ' and ' : ''}
+            {!user.phone ? 'add and verify your mobile number' : ''} so suppliers can quote for your site.
+          </div>
+        )}
       </div>
 
       <div className="container page account-layout">
@@ -185,7 +192,7 @@ export default function Account() {
               <UserIcon size={18} />
             </div>
 
-            {profileErrors.form && <div className="alert alert--error">{profileErrors.form}</div>}
+            {profileErrors.form && <div className="alert alert--error" role="alert">{profileErrors.form}</div>}
 
             <div className="grid-2">
               <Field label="Full name" htmlFor="ac-name" error={profileErrors.name} required>
@@ -263,53 +270,64 @@ export default function Account() {
               <ShieldIcon size={18} />
             </div>
 
-            {passwordErrors.form && <div className="alert alert--error">{passwordErrors.form}</div>}
+            {user?.hasPassword === false ? (
+              <p className="form-note">
+                This account signs in with Google and does not have a local password. Use Continue with Google on the sign-in page.
+              </p>
+            ) : (
+              <>
+                {passwordErrors.form && <div className="alert alert--error" role="alert">{passwordErrors.form}</div>}
 
-            <Field label="Current password" htmlFor="ac-current" error={passwordErrors.currentPassword} required>
-              <input
-                id="ac-current"
-                type="password"
-                autoComplete="current-password"
-                value={passwords.currentPassword}
-                onChange={(e) => setPasswords((p) => ({ ...p, currentPassword: e.target.value }))}
-                required
-              />
-            </Field>
+                <Field label="Current password" htmlFor="ac-current" error={passwordErrors.currentPassword} required>
+                  <input
+                    id="ac-current"
+                    type="password"
+                    autoComplete="current-password"
+                    value={passwords.currentPassword}
+                    onChange={(e) => setPasswords((p) => ({ ...p, currentPassword: e.target.value }))}
+                    required
+                  />
+                </Field>
 
-            <div className="grid-2">
-              <Field
-                label="New password"
-                htmlFor="ac-new"
-                error={passwordErrors.newPassword}
-                hint="Use a mix of letters, numbers and symbols."
-                required
-              >
-                <input
-                  id="ac-new"
-                  type="password"
-                  autoComplete="new-password"
-                  value={passwords.newPassword}
-                  onChange={(e) => setPasswords((p) => ({ ...p, newPassword: e.target.value }))}
-                  required
-                />
-              </Field>
-              <Field label="Confirm new password" htmlFor="ac-confirm" error={passwordErrors.confirm} required>
-                <input
-                  id="ac-confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={passwords.confirm}
-                  onChange={(e) => setPasswords((p) => ({ ...p, confirm: e.target.value }))}
-                  required
-                />
-              </Field>
-            </div>
+                <div className="grid-2">
+                  <Field
+                    label="New password"
+                    htmlFor="ac-new"
+                    error={passwordErrors.newPassword}
+                    hint="Use a mix of letters, numbers and symbols."
+                    required
+                  >
+                    <input
+                      id="ac-new"
+                      type="password"
+                      autoComplete="new-password"
+                      value={passwords.newPassword}
+                      onChange={(e) => setPasswords((p) => ({ ...p, newPassword: e.target.value }))}
+                      required
+                    />
+                  </Field>
+                  <Field label="Confirm new password" htmlFor="ac-confirm" error={passwordErrors.confirm} required>
+                    <input
+                      id="ac-confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      value={passwords.confirm}
+                      onChange={(e) => setPasswords((p) => ({ ...p, confirm: e.target.value }))}
+                      required
+                    />
+                  </Field>
+                </div>
 
-            <div className="form-actions">
-              <button type="submit" className="btn btn--secondary" disabled={savingPassword}>
-                {savingPassword ? 'Updating…' : 'Update password'}
-              </button>
-            </div>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn--secondary" disabled={savingPassword}>
+                    {savingPassword ? 'Updating…' : 'Update password'}
+                  </button>
+                </div>
+                <p className="form-note">
+                  Signed up with Google without setting a password? You can continue signing in with Google.
+                </p>
+              </>
+            )}
           </form>
 
           <div className="panel account-help">

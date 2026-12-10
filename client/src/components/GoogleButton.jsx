@@ -22,13 +22,49 @@ export function googleErrorMessage(code) {
   return GOOGLE_ERRORS[code] || GOOGLE_ERRORS.google_failed;
 }
 
+const OAUTH_FROM_KEY = 'bp_oauth_from';
+
+function sanitizeRedirectPath(value) {
+  if (
+    typeof value === 'string' &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !value.startsWith('/login') &&
+    !value.startsWith('/register') &&
+    !value.startsWith('/auth/callback')
+  ) {
+    return value;
+  }
+  return null;
+}
+
+export function saveOAuthRedirect(from) {
+  try {
+    const safe = sanitizeRedirectPath(from);
+    if (safe) sessionStorage.setItem(OAUTH_FROM_KEY, safe);
+    else sessionStorage.removeItem(OAUTH_FROM_KEY);
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
+export function consumeOAuthRedirect() {
+  try {
+    const raw = sessionStorage.getItem(OAUTH_FROM_KEY);
+    sessionStorage.removeItem(OAUTH_FROM_KEY);
+    return sanitizeRedirectPath(raw);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * "Continue with Google" button. It is a plain full-page link to the API's
  * `/api/auth/google` endpoint (which then 302s to Google), so no token ever
  * touches JavaScript or the URL. Rendered only when the server reports the
  * provider is configured, so an unconfigured deployment shows nothing.
  */
-export default function GoogleButton({ label = 'Continue with Google' }) {
+export default function GoogleButton({ label = 'Continue with Google', from = null, note = '' }) {
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
@@ -53,10 +89,15 @@ export default function GoogleButton({ label = 'Continue with Google' }) {
       <div className="auth-divider" role="separator" aria-orientation="horizontal">
         <span>or</span>
       </div>
-      <a className="btn btn--secondary btn--block btn--lg auth-google" href={googleAuthUrl()}>
+      <a
+        className="btn btn--secondary btn--block btn--lg auth-google"
+        href={googleAuthUrl()}
+        onClick={() => saveOAuthRedirect(from)}
+      >
         <GoogleIcon size={18} />
         {label}
       </a>
+      {note && <p className="auth-oauth__note">{note}</p>}
     </div>
   );
 }

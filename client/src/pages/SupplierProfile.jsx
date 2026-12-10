@@ -27,6 +27,7 @@ import {
   MailIcon,
   PhoneIcon,
   PinIcon,
+  SearchIcon,
   ShieldIcon,
   TruckIcon,
 } from '../components/Icons';
@@ -208,6 +209,7 @@ export default function SupplierProfile() {
               </p>
             </div>
             <div className="input-icon input-icon--sm">
+              <SearchIcon size={15} />
               <input
                 type="search"
                 placeholder="Search this catalogue"
@@ -325,24 +327,26 @@ export default function SupplierProfile() {
               <DataRow label="City">{supplier?.city}, {supplier?.state}</DataRow>
               <DataRow label="Pincode">{supplier?.pincode || '—'}</DataRow>
               <DataRow label="Phone">
-                <a href={`tel:${supplier?.phone}`}>{supplier?.phone || '—'}</a>
+                {supplier?.phone ? <a href={`tel:${supplier.phone.replace(/\s/g, '')}`}>{supplier.phone}</a> : '—'}
               </DataRow>
               <DataRow label="Email">
-                <a href={`mailto:${supplier?.email}`}>{supplier?.email || '—'}</a>
+                {supplier?.email ? <a href={`mailto:${supplier.email}`}>{supplier.email}</a> : '—'}
               </DataRow>
               <DataRow label="GSTIN">{supplier?.gstin || 'Not shared'}</DataRow>
               <DataRow label="Member since">{formatDate(supplier?.memberSince, { month: 'short', year: 'numeric' })}</DataRow>
             </div>
-            <a href={`tel:${supplier?.phone?.replace(/\s/g, '')}`} className="btn btn--secondary btn--block btn--sm">
-              <PhoneIcon size={15} /> Call supplier
-            </a>
+            {supplier?.phone && (
+              <a href={`tel:${supplier.phone.replace(/\s/g, '')}`} className="btn btn--secondary btn--block btn--sm">
+                <PhoneIcon size={15} /> Call supplier
+              </a>
+            )}
           </div>
 
           <div className="side-card side-card--soft">
             <CheckIcon size={20} />
             <h3>Verified details</h3>
             <ul className="mini-checks">
-              <li><CheckIcon size={14} /> GSTIN on record</li>
+              <li><CheckIcon size={14} /> {supplier?.gstin ? 'GSTIN on record' : 'GSTIN not yet added'}</li>
               <li><CheckIcon size={14} /> Address reviewed</li>
               <li><CheckIcon size={14} /> {supplier?.reviewCount} contractor reviews</li>
               <li><CheckIcon size={14} /> {supplier?.yearsInBusiness} years in business</li>

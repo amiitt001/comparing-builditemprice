@@ -192,6 +192,14 @@
   flex: none;
 }
 
+.auth-oauth__note {
+  margin-top: 0.55rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .demo-box {
   margin-top: 1.35rem;
   padding: 0.85rem;

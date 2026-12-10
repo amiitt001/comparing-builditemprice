@@ -65,7 +65,7 @@ export default function Layout() {
   useEffect(() => {
     setMenuOpen(false);
     setMobileOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search, location.hash]);
 
   useEffect(() => {
     const onClick = (e) => {
@@ -236,7 +236,7 @@ export default function Layout() {
         {mobileOpen && (
           <div className="mobile-nav">
             <div className="container">
-              <CitySelect className="city-select--mobile" />
+              <CitySelect id="mobile-city" className="city-select--mobile" onChange={handleHeaderCity} />
               <button
                 type="button"
                 className={`nearby-btn nearby-btn--mobile${locationActive ? ' is-active' : ''}`}

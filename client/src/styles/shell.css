@@ -241,6 +241,7 @@
   top: calc(100% + 0.6rem);
   z-index: 100;
   min-width: 252px;
+  max-width: calc(100vw - 1.5rem);
   padding: 0.5rem;
   background: var(--card);
   border: 1px solid var(--line);

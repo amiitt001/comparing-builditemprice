@@ -48,6 +48,31 @@
   margin-bottom: 1.1rem;
 }
 
+.dash-onboarding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  padding: 0.95rem 1.15rem;
+  background: linear-gradient(110deg, var(--amber-soft), var(--card) 70%);
+  border: 1px solid #efdcc0;
+  border-radius: var(--radius-md);
+}
+
+.dash-onboarding strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.dash-onboarding p {
+  margin-top: 0.15rem;
+  font-size: 0.79rem;
+  color: var(--muted);
+}
+
 /* --- Saved suppliers ----------------------------------------- */
 
 .saved-list {

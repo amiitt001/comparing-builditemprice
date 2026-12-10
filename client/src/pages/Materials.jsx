@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi, useDebounced } from '../hooks/useApi';
 import { useAppData } from '../context/AppDataContext';
 import { useLocation } from '../context/LocationContext';
@@ -29,7 +29,8 @@ export default function Materials() {
   const search = params.get('search') || '';
   const category = params.get('category') || '';
   const sort = params.get('sort') || 'popular';
-  const page = Number(params.get('page') || 1);
+  const rawPage = Number(params.get('page'));
+  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
   const minPrice = params.get('minPrice') || '';
   const maxPrice = params.get('maxPrice') || '';
   const urlCity = params.get('city') || '';
@@ -50,6 +51,10 @@ export default function Materials() {
     if (search !== term) setTerm(search);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
+
+  useEffect(() => {
+    setPriceDraft({ min: minPrice, max: maxPrice });
+  }, [minPrice, maxPrice]);
 
   useEffect(() => {
     if (!filtersOpen) return undefined;
@@ -131,7 +136,7 @@ export default function Materials() {
       <div className="page-head">
         <div className="container">
           <nav className="breadcrumb" aria-label="Breadcrumb">
-            <span>Home</span>
+            <Link to="/">Home</Link>
             <span>/</span>
             <span className="is-current">Materials</span>
           </nav>
@@ -149,7 +154,7 @@ export default function Materials() {
                 className="city-select--lg"
                 value={activeCity}
                 onChange={(value) => {
-                  if (value) setCity(value);
+                  setCity(value);
                   update({ city: value });
                 }}
               />

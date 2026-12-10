@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { post } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -87,20 +87,27 @@ export default function InquiryModal({ open, onClose, supplier, material = null,
   // flag only drives the UI: an unverified account cannot even attempt a send.
   const accountVerified = Boolean(user?.phoneVerified);
 
+  const contextKey = `${supplierId ?? ''}:${material?.id ?? ''}`;
+  const lastContext = useRef(null);
+
   useEffect(() => {
-    if (open) {
-      setErrors({});
-      setForm((f) => ({
-        ...f,
-        contactPhone: f.contactPhone || user?.phone || '',
-        message:
-          f.message ||
-          (material
-            ? `I would like a quote for ${material.name}. Please share your best delivered rate and availability.`
-            : ''),
-      }));
+    if (!open) {
+      lastContext.current = null;
+      return;
     }
-  }, [open, material, user]);
+    setErrors({});
+    const contextChanged = lastContext.current !== contextKey;
+    lastContext.current = contextKey;
+    setForm((f) => ({
+      quantity: contextChanged ? '' : f.quantity,
+      contactPhone: f.contactPhone || user?.phone || '',
+      message: contextChanged
+        ? material
+          ? `I would like a quote for ${material.name}. Please share your best delivered rate and availability.`
+          : ''
+        : f.message,
+    }));
+  }, [open, contextKey, material, user]);
 
   const update = (key) => (e) => {
     const { value } = e.target;

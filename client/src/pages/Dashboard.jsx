@@ -62,6 +62,24 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {user && (!user.city || !user.phone) && (
+          <div className="dash-onboarding" role="region" aria-label="Complete your profile">
+            <div>
+              <strong>Finish setting up your profile</strong>
+              <p>
+                {!user.city && !user.phone
+                  ? 'Add your city and mobile number so suppliers can send accurate local quotes.'
+                  : !user.city
+                    ? 'Select your city so local rates and nearby suppliers match your site.'
+                    : 'Add and verify your mobile number before sending quote inquiries.'}
+              </p>
+            </div>
+            <Link to="/account" className="btn btn--primary btn--sm">
+              Complete profile <ArrowRight size={15} />
+            </Link>
+          </div>
+        )}
+
         {error ? (
           <ErrorState error={error} onRetry={refetch} />
         ) : loading && !data ? (
