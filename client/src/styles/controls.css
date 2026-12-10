@@ -171,6 +171,12 @@ textarea:disabled {
   border-color: #f1d2cd;
 }
 
+.alert--info {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-color: #c9e0e7;
+}
+
 .inquiry-context {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../context/ToastContext';
 import Logo from '../components/Logo';
-import GoogleButton from '../components/GoogleButton';
+import GoogleButton, { googleErrorMessage } from '../components/GoogleButton';
 import PhoneVerification from '../components/PhoneVerification';
 import { Field } from '../components/ui';
 import { ArrowRight, BuildingIcon, CheckIcon, CompareIcon, StarIcon } from '../components/Icons';
@@ -27,7 +27,10 @@ export default function Register() {
   const { cities, citiesLoading, citiesError, reloadCities } = useAppData();
   const { success } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
+  const from = location.state?.from;
+  const oauthError = googleErrorMessage(params.get('error'));
   const initialRole = params.get('role') === 'supplier' ? 'supplier' : 'contractor';
 
   const [role, setRole] = useState(initialRole);
@@ -54,7 +57,7 @@ export default function Register() {
   const redirectBlocked = useRef(false);
 
   useEffect(() => {
-    if (user && !redirectBlocked.current) navigate(homeFor(user.role), { replace: true });
+    if (user && !redirectBlocked.current) navigate(from || homeFor(user.role), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -111,7 +114,7 @@ export default function Register() {
         setVerifyStep({ phone: normalizeE164(form.phone), role: created.role });
         return;
       }
-      navigate(homeFor(created.role), { replace: true });
+      navigate(from || homeFor(created.role), { replace: true });
     } catch (err) {
       redirectBlocked.current = false;
       setErrors({ ...(err.details || {}), form: err.message });
@@ -123,7 +126,7 @@ export default function Register() {
   const finishVerify = () => {
     const nextRole = verifyStep?.role || user?.role || 'contractor';
     setVerifyStep(null);
-    navigate(homeFor(nextRole), { replace: true });
+    navigate(from || homeFor(nextRole), { replace: true });
   };
 
   const pwScore = strength(form.password);
@@ -224,7 +227,8 @@ export default function Register() {
           </div>
 
           <form className="form-stack" onSubmit={submit} noValidate>
-            {errors.form && <div className="alert alert--error">{errors.form}</div>}
+            {errors.form && <div className="alert alert--error" role="alert">{errors.form}</div>}
+            {!errors.form && oauthError && <div className="alert alert--error" role="alert">{oauthError}</div>}
 
             <div className="grid-2">
               <Field label="Full name" htmlFor="reg-name" error={errors.name} required>
@@ -366,10 +370,21 @@ export default function Register() {
             </button>
           </form>
 
-          <GoogleButton label="Sign up with Google" />
+          <GoogleButton
+            label="Sign up with Google"
+            from={from}
+            note={
+              role === 'supplier'
+                ? 'Google sign-up creates a contractor account. To register a supplier business, complete the form above.'
+                : ''
+            }
+          />
 
           <p className="auth__switch">
-            Already have an account? <Link to="/login">Sign in</Link>
+            Already have an account?{' '}
+            <Link to="/login" state={from ? { from } : undefined}>
+              Sign in
+            </Link>
           </p>
         </div>
         )}

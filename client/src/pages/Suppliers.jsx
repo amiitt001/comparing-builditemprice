@@ -21,7 +21,8 @@ export default function Suppliers() {
   const verified = params.get('verified') || '';
   const pincode = params.get('pincode') || '';
   const nearby = params.get('nearby') === '1';
-  const page = Number(params.get('page') || 1);
+  const rawPage = Number(params.get('page'));
+  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
   const sort = params.get('sort') || 'rating';
 
   const [term, setTerm] = useState(search);
@@ -36,6 +37,12 @@ export default function Suppliers() {
     });
     if (resetPage) next.delete('page');
     setParams(next, { replace: true });
+  };
+
+  const clearAll = () => {
+    setParams(new URLSearchParams(), { replace: true });
+    setCity('');
+    setTerm('');
   };
 
   useEffect(() => {
@@ -84,7 +91,7 @@ export default function Suppliers() {
                 className="city-select--lg"
                 value={activeCity}
                 onChange={(value) => {
-                  if (value) setCity(value);
+                  setCity(value);
                   update({ city: value });
                 }}
               />
@@ -203,7 +210,7 @@ export default function Suppliers() {
                   <button
                     type="button"
                     className="btn btn--secondary btn--sm"
-                    onClick={() => setParams(new URLSearchParams(), { replace: true })}
+                    onClick={clearAll}
                   >
                     Reset filters
                   </button>

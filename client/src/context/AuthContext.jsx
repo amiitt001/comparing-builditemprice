@@ -14,9 +14,9 @@ export function AuthProvider({ children }) {
   // before a login/logout cannot overwrite the newer state (race guard).
   const epoch = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ force = false } = {}) => {
     const started = epoch.current;
-    if (!hasAuthHint()) {
+    if (!force && !hasAuthHint()) {
       if (epoch.current === started) setUser(null);
       setLoading(false);
       return null;

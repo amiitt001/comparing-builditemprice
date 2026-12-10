@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { useAppData } from '../context/AppDataContext';
@@ -44,6 +44,12 @@ export default function Landing() {
   const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [heroCity, setHeroCity] = useState(city || '');
+
+  useEffect(() => {
+    setHeroCity(city || '');
+  }, [city]);
+
+  const homeFor = (role) => (role === 'admin' ? '/admin' : role === 'supplier' ? '/supplier' : '/dashboard');
 
   const { data: trending, loading } = useApi(
     `/materials?sort=popular&limit=6${city ? `&city=${encodeURIComponent(city)}` : ''}`,
@@ -131,7 +137,7 @@ export default function Landing() {
                 <span className="rate-board__live">
                   <span className="pulse-dot" /> Live rate board
                 </span>
-                <h2>{heroCity || 'All-India'} dealer rates</h2>
+                <h2>{city || 'All-India'} dealer rates</h2>
               </div>
               <Badge tone="amber">Today</Badge>
             </div>
@@ -148,14 +154,15 @@ export default function Landing() {
                 : board.map((m) => (
                     <Link
                       key={m.id}
-                      to={`/materials/${m.slug}${heroCity ? `?city=${encodeURIComponent(heroCity)}` : ''}`}
+                      to={`/materials/${m.slug}${city ? `?city=${encodeURIComponent(city)}` : ''}`}
                       className="rate-row"
                     >
                       <MaterialArt accent={m.accent} slug={m.slug} className="art--thumb" label={m.name} />
                       <div className="rate-row__body">
                         <strong>{m.name}</strong>
                         <span>
-                          {m.supplierCount} suppliers · {m.lowestSupplier?.city}
+                          {m.supplierCount} supplier{m.supplierCount === 1 ? '' : 's'}
+                          {m.lowestSupplier?.city ? ` · ${m.lowestSupplier.city}` : ''}
                         </span>
                       </div>
                       <div className="rate-row__price">
@@ -283,8 +290,15 @@ export default function Landing() {
               <li><CheckIcon size={16} /> Track rate movement over the last ten weeks</li>
             </ul>
             <div className="split__actions">
-              <Link to={user ? '/dashboard' : '/register'} className="btn btn--dark">
-                {user ? 'Open dashboard' : 'Create contractor account'} <ArrowRight size={16} />
+              <Link to={user ? homeFor(user.role) : '/register'} className="btn btn--dark">
+                {user
+                  ? user.role === 'supplier'
+                    ? 'Open supplier studio'
+                    : user.role === 'admin'
+                      ? 'Open admin panel'
+                      : 'Open dashboard'
+                  : 'Create contractor account'}{' '}
+                <ArrowRight size={16} />
               </Link>
               <Link to="/materials" className="btn btn--ghost">
                 Explore rates

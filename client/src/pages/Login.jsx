@@ -36,8 +36,7 @@ export default function Login() {
       success(`Welcome back, ${nextUser.name.split(' ')[0]}.`);
       navigate(from || homeFor(nextUser.role), { replace: true });
     } catch (err) {
-      setErrors(err.details || {});
-      setErrors((prev) => ({ ...prev, form: err.message }));
+      setErrors({ ...(err.details || {}), form: err.message });
     } finally {
       setSaving(false);
     }
@@ -74,8 +73,8 @@ export default function Login() {
           <p className="auth__sub">Enter your details to open your BuildPrice workspace.</p>
 
           <form className="form-stack" onSubmit={submit} noValidate>
-            {errors.form && <div className="alert alert--error">{errors.form}</div>}
-            {!errors.form && oauthError && <div className="alert alert--error">{oauthError}</div>}
+            {errors.form && <div className="alert alert--error" role="alert">{errors.form}</div>}
+            {!errors.form && oauthError && <div className="alert alert--error" role="alert">{oauthError}</div>}
 
             <Field label="Email address" htmlFor="login-email" error={errors.email} required>
               <input
@@ -106,10 +105,13 @@ export default function Login() {
             </button>
           </form>
 
-          <GoogleButton />
+          <GoogleButton from={from} />
 
           <p className="auth__switch">
-            New to BuildPrice? <Link to="/register">Create an account</Link>
+            New to BuildPrice?{' '}
+            <Link to="/register" state={from ? { from } : undefined}>
+              Create an account
+            </Link>
           </p>
         </div>
       </main>

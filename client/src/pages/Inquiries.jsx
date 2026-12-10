@@ -252,7 +252,7 @@ export default function Inquiries() {
               <div className="inbox-list">
                 {visible.map((inquiry) => {
                   const meta = STATUS[inquiry.status] || STATUS.open;
-                  const showContractor = isSupplier || isAdmin;
+                  const showContractor = (isSupplier && box !== 'sent') || isAdmin;
                   const title = showContractor
                     ? inquiry.contractor?.companyName || inquiry.contractor?.name
                     : inquiry.supplier?.companyName;
