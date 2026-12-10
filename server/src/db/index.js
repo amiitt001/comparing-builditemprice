@@ -122,6 +122,7 @@ if (config.databaseUrl) {
 
   const { PGlite } = await import('@electric-sql/pglite');
   const lite = new PGlite(dataDir);
+  let txQueue = Promise.resolve();
 
   engine = {
     kind: 'pglite',
@@ -130,6 +131,23 @@ if (config.databaseUrl) {
     },
     async exec(sql) {
       await lite.exec(sql);
+    },
+    async transaction(fn) {
+      // PGlite shares one connection in-process, so serialize transactions to
+      // avoid overlapping BEGIN/COMMIT statements under concurrent requests.
+      const run = txQueue.then(async () => {
+        await lite.exec('BEGIN');
+        try {
+          const result = await fn((text, params = []) => lite.query(text, params));
+          await lite.exec('COMMIT');
+          return result;
+        } catch (err) {
+          await lite.exec('ROLLBACK');
+          throw err;
+        }
+      });
+      txQueue = run.catch(() => {});
+      return run;
     },
     async close() {
       await lite.close();

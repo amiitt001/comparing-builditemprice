@@ -187,7 +187,10 @@ deliberately not run on function invocations. `DATABASE_URL` is required in prod
 fails closed rather than falling back to the local PGlite engine.
 
 Google Cloud Console → OAuth client → Authorised redirect URI must include exactly
-`https://<vercel-domain>/api/auth/google/callback`.
+`https://<vercel-domain>/api/auth/google/callback` (if `GOOGLE_CALLBACK_URL` is left unset,
+the server defaults it to `${CLIENT_URL}/api/auth/google/callback` when `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` are set, and also accepts comma-separated callback URLs for preview/custom
+domains).
 
 Twilio Verify keeps the same Verify Service; on a trial account, verify the recipient number in
 the Twilio Console before expecting real SMS delivery.

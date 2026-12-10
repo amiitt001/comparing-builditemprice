@@ -301,13 +301,25 @@ router.post(
     );
     if (existing) throw conflict('You already list this material. Edit the existing price instead.');
 
-    const listing = await db.one(
-      `INSERT INTO listings (supplier_id, material_id, price, stock_status, min_order_qty, delivery_available, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [supplier.id, materialId, price, stockStatus, minOrderQty, deliveryAvailable, notes || null],
-    );
-
-    await db.query('INSERT INTO price_history (listing_id, price) VALUES ($1, $2)', [listing.id, price]);
+    let listing;
+    try {
+      listing = await db.transaction(async (query) => {
+        const created = (
+          await query(
+            `INSERT INTO listings (supplier_id, material_id, price, stock_status, min_order_qty, delivery_available, notes)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+            [supplier.id, materialId, price, stockStatus, minOrderQty, deliveryAvailable, notes || null],
+          )
+        ).rows[0];
+        await query('INSERT INTO price_history (listing_id, price) VALUES ($1, $2)', [created.id, price]);
+        return created;
+      });
+    } catch (err) {
+      if (err.code === '23505') {
+        throw conflict('You already list this material. Edit the existing price instead.');
+      }
+      throw err;
+    }
 
     res.status(201).json({ data: { listing: { id: listing.id, price: Number(listing.price) } } });
   }),
@@ -337,18 +349,22 @@ router.patch(
       notes: req.body.notes ?? listing.notes,
     };
 
-    const updated = await db.one(
-      `UPDATE listings
-       SET price = $1, stock_status = $2, min_order_qty = $3, delivery_available = $4,
-           notes = $5, updated_at = now()
-       WHERE id = $6 RETURNING *`,
-      [next.price, next.stockStatus, next.minOrderQty, next.deliveryAvailable, next.notes || null, listingId],
-    );
-
     const priceChanged = Number(listing.price) !== Number(next.price);
-    if (priceChanged) {
-      await db.query('INSERT INTO price_history (listing_id, price) VALUES ($1, $2)', [listingId, next.price]);
-    }
+    const updated = await db.transaction(async (query) => {
+      const row = (
+        await query(
+          `UPDATE listings
+           SET price = $1, stock_status = $2, min_order_qty = $3, delivery_available = $4,
+               notes = $5, updated_at = now()
+           WHERE id = $6 RETURNING *`,
+          [next.price, next.stockStatus, next.minOrderQty, next.deliveryAvailable, next.notes || null, listingId],
+        )
+      ).rows[0];
+      if (priceChanged) {
+        await query('INSERT INTO price_history (listing_id, price) VALUES ($1, $2)', [listingId, next.price]);
+      }
+      return row;
+    });
 
     res.json({
       data: {
@@ -412,48 +428,52 @@ router.patch(
     );
     const coordsVerified = cityChanged ? false : supplier.coords_verified;
 
-    const updated = await db.one(
-      `UPDATE suppliers SET
-         company_name = $1,
-         description = COALESCE(NULLIF($2, ''), description),
-         category = COALESCE(NULLIF($3, ''), category),
-         phone = COALESCE(NULLIF($4, ''), phone),
-         email = COALESCE(NULLIF($5, ''), email),
-         website = COALESCE(NULLIF($6, ''), website),
-         address = COALESCE(NULLIF($7, ''), address),
-         city = COALESCE($8, city),
-         state = COALESCE($9, state),
-         pincode = COALESCE(NULLIF($10, ''), pincode),
-         gstin = COALESCE(NULLIF($11, ''), gstin),
-         delivery_radius_km = COALESCE($12, delivery_radius_km),
-         lat = COALESCE($13, lat),
-         lng = COALESCE($14, lng),
-         coords_verified = $15,
-         location_updated_at = CASE WHEN $16 THEN now() ELSE location_updated_at END
-       WHERE id = $17
-       RETURNING *`,
-      [
-        b.companyName,
-        b.description || '',
-        b.category || '',
-        b.phone || '',
-        b.email || '',
-        b.website || '',
-        b.address || '',
-        cityMeta?.city || null,
-        cityMeta?.state || null,
-        b.pincode || '',
-        b.gstin || '',
-        b.deliveryRadiusKm ?? null,
-        cityMeta?.lat ?? null,
-        cityMeta?.lng ?? null,
-        coordsVerified,
-        cityChanged,
-        supplier.id,
-      ],
-    );
-
-    await db.query('UPDATE users SET company_name = $1 WHERE id = $2', [b.companyName, supplier.user_id]);
+    const updated = await db.transaction(async (query) => {
+      const row = (
+        await query(
+          `UPDATE suppliers SET
+             company_name = $1,
+             description = COALESCE(NULLIF($2, ''), description),
+             category = COALESCE(NULLIF($3, ''), category),
+             phone = COALESCE(NULLIF($4, ''), phone),
+             email = COALESCE(NULLIF($5, ''), email),
+             website = COALESCE(NULLIF($6, ''), website),
+             address = COALESCE(NULLIF($7, ''), address),
+             city = COALESCE($8, city),
+             state = COALESCE($9, state),
+             pincode = COALESCE(NULLIF($10, ''), pincode),
+             gstin = COALESCE(NULLIF($11, ''), gstin),
+             delivery_radius_km = COALESCE($12, delivery_radius_km),
+             lat = COALESCE($13, lat),
+             lng = COALESCE($14, lng),
+             coords_verified = $15,
+             location_updated_at = CASE WHEN $16 THEN now() ELSE location_updated_at END
+           WHERE id = $17
+           RETURNING *`,
+          [
+            b.companyName,
+            b.description || '',
+            b.category || '',
+            b.phone || '',
+            b.email || '',
+            b.website || '',
+            b.address || '',
+            cityMeta?.city || null,
+            cityMeta?.state || null,
+            b.pincode || '',
+            b.gstin || '',
+            b.deliveryRadiusKm ?? null,
+            cityMeta?.lat ?? null,
+            cityMeta?.lng ?? null,
+            coordsVerified,
+            cityChanged,
+            supplier.id,
+          ],
+        )
+      ).rows[0];
+      await query('UPDATE users SET company_name = $1 WHERE id = $2', [b.companyName, supplier.user_id]);
+      return row;
+    });
 
     res.json({
       data: {

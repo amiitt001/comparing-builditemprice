@@ -73,14 +73,16 @@ async function assertSendAllowed(userId, phone) {
 
 /** Record a send only after the provider accepts it, so a rejected send is retryable. */
 async function recordSend(userId, phone) {
-  await db.query(
-    `INSERT INTO phone_otp_requests (user_id, phone, sent_at, attempts, verified_at)
-     VALUES ($1, $2, now(), 0, NULL)
-     ON CONFLICT (user_id, phone) DO UPDATE
-       SET sent_at = now(), attempts = 0, verified_at = NULL`,
-    [userId, phone],
-  );
-  await db.query('INSERT INTO phone_otp_send_log (user_id, phone) VALUES ($1, $2)', [userId, phone]);
+  await db.transaction(async (query) => {
+    await query(
+      `INSERT INTO phone_otp_requests (user_id, phone, sent_at, attempts, verified_at)
+       VALUES ($1, $2, now(), 0, NULL)
+       ON CONFLICT (user_id, phone) DO UPDATE
+         SET sent_at = now(), attempts = 0, verified_at = NULL`,
+      [userId, phone],
+    );
+    await query('INSERT INTO phone_otp_send_log (user_id, phone) VALUES ($1, $2)', [userId, phone]);
+  });
 }
 
 function loadRequest(userId, phone) {
@@ -243,15 +245,26 @@ router.post(
       });
     }
 
-    // Consume the request *before* the profile write: a second submission of the
-    // same code is rejected even if the provider would momentarily accept it.
-    await db.query('UPDATE phone_otp_requests SET verified_at = now() WHERE id = $1', [request.id]);
-
-    const user = await db.one(
-      `UPDATE users SET phone = $1, phone_verified_at = now()
-       WHERE id = $2 RETURNING phone, phone_verified_at`,
-      [phone, req.auth.userId],
-    );
+    // Consume the request atomically inside a transaction *before* the profile
+    // write: a concurrent second submission of the same code sees verified_at
+    // already set and is rejected even if the provider momentarily accepts it.
+    const user = await db.transaction(async (query) => {
+      const consumed = await query(
+        'UPDATE phone_otp_requests SET verified_at = now() WHERE id = $1 AND verified_at IS NULL RETURNING id',
+        [request.id],
+      );
+      if (!consumed.rows[0]) {
+        throw badRequest('That code has already been used. Request a new code.', {
+          code: 'Code already used',
+        });
+      }
+      const updated = await query(
+        `UPDATE users SET phone = $1, phone_verified_at = now()
+         WHERE id = $2 RETURNING phone, phone_verified_at`,
+        [phone, req.auth.userId],
+      );
+      return updated.rows[0] || null;
+    });
     if (!user) throw notFound('Account not found');
 
     res.json({

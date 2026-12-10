@@ -1,6 +1,6 @@
 /** Great-circle distance in km. */
 export function haversineKm(a, b) {
-  if (!a?.lat || !a?.lng || !b?.lat || !b?.lng) return null;
+  if (a?.lat == null || a?.lng == null || b?.lat == null || b?.lng == null) return null;
   const R = 6371;
   const toRad = (d) => (d * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);

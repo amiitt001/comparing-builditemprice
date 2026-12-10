@@ -27,6 +27,8 @@ import {
   clearOAuthCookie,
   readOAuthCookie,
   statesMatch,
+  resolveReturnOrigin,
+  resolveCallbackUrl,
   clientErrorRedirect,
 } from '../lib/google.js';
 import { asyncHandler, badRequest, conflict, unauthorized, notFound } from '../lib/errors.js';
@@ -108,6 +110,10 @@ async function findOrCreateGoogleUser(profile) {
 
   const byEmail = await db.one('SELECT * FROM users WHERE lower(email) = $1', [email]);
   if (byEmail) {
+    if (byEmail.status !== 'active') return byEmail;
+    if (byEmail.google_sub && byEmail.google_sub !== sub) {
+      throw new Error('Existing account is already linked to a different Google identity');
+    }
     return db.one('UPDATE users SET google_sub = $1 WHERE id = $2 RETURNING *', [sub, byEmail.id]);
   }
 
@@ -125,7 +131,18 @@ async function findOrCreateGoogleUser(profile) {
       const raced =
         (await db.one('SELECT * FROM users WHERE google_sub = $1', [sub])) ||
         (await db.one('SELECT * FROM users WHERE lower(email) = $1', [email]));
-      if (raced) return raced;
+      if (raced) {
+        if (raced.google_sub && raced.google_sub !== sub) {
+          throw new Error('Existing account is already linked to a different Google identity');
+        }
+        if (!raced.google_sub && raced.status === 'active') {
+          return db.one(
+            'UPDATE users SET google_sub = $1 WHERE id = $2 AND google_sub IS NULL RETURNING *',
+            [sub, raced.id],
+          );
+        }
+        return raced;
+      }
     }
     throw err;
   }
@@ -157,12 +174,40 @@ router.post(
     const phone = rawPhone ? normalizeE164(rawPhone) : null;
 
     let user;
+    let supplierId = null;
     try {
-      user = await db.one(
-        `INSERT INTO users (name, email, password_hash, role, phone, city, company_name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [name, email, passwordHash, role, phone, cityMeta?.city || city, companyName || null],
-      );
+      ({ user, supplierId } = await db.transaction(async (query) => {
+        const userRes = await query(
+          `INSERT INTO users (name, email, password_hash, role, phone, city, company_name)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+          [name, email, passwordHash, role, phone, cityMeta?.city || city, companyName || null],
+        );
+        const createdUser = userRes.rows[0];
+        let createdSupplierId = null;
+        if (role === 'supplier') {
+          const supplierRes = await query(
+            `INSERT INTO suppliers
+               (user_id, company_name, description, city, state, phone, email, category, gstin,
+                lat, lng, verified, years_in_business, delivery_radius_km)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'Full-line Building Materials', $8, $9, $10, false, 1, 25)
+             RETURNING id`,
+            [
+              createdUser.id,
+              companyName || `${name} Materials`,
+              'New supplier on BuildPrice. Catalogue is being updated.',
+              cityMeta?.city || city,
+              cityMeta?.state || '',
+              phone || null,
+              email,
+              gstin || null,
+              cityMeta?.lat || 20.5937,
+              cityMeta?.lng || 78.9629,
+            ],
+          );
+          createdSupplierId = supplierRes.rows[0].id;
+        }
+        return { user: createdUser, supplierId: createdSupplierId };
+      }));
     } catch (err) {
       // A concurrent signup can win the race between the check above and the
       // insert. Report the same helpful 409 instead of a generic DB error.
@@ -170,30 +215,6 @@ router.post(
         throw conflict('An account with this email already exists. Try signing in instead.');
       }
       throw err;
-    }
-
-    let supplierId = null;
-    if (role === 'supplier') {
-      const supplier = await db.one(
-        `INSERT INTO suppliers
-           (user_id, company_name, description, city, state, phone, email, category, gstin,
-            lat, lng, verified, years_in_business, delivery_radius_km)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'Full-line Building Materials', $8, $9, $10, false, 1, 25)
-         RETURNING id`,
-        [
-          user.id,
-          companyName || `${name} Materials`,
-          'New supplier on BuildPrice. Catalogue is being updated.',
-          cityMeta?.city || city,
-          cityMeta?.state || '',
-          phone || null,
-          email,
-          gstin || null,
-          cityMeta?.lat || 20.5937,
-          cityMeta?.lng || 78.9629,
-        ],
-      );
-      supplierId = supplier.id;
     }
 
     // The browser session lives only in the HttpOnly cookie. JWT values are not
@@ -259,11 +280,14 @@ router.get('/providers', (_req, res) => {
  * the browser to Google's consent screen.
  */
 router.get('/google', (req, res) => {
-  if (!isGoogleConfigured()) return clientErrorRedirect(res, 'google_disabled');
+  const returnOrigin = resolveReturnOrigin(req);
+  if (!isGoogleConfigured()) return clientErrorRedirect(res, 'google_disabled', returnOrigin);
+  const redirectUri = resolveCallbackUrl(req, returnOrigin);
+  if (!redirectUri) return clientErrorRedirect(res, 'google_disabled', returnOrigin);
   const state = createState();
   const { verifier, challenge } = createPkcePair();
-  setOAuthCookie(res, { state, codeVerifier: verifier });
-  return res.redirect(302, buildAuthUrl({ state, codeChallenge: challenge }));
+  setOAuthCookie(res, { state, codeVerifier: verifier, returnOrigin, redirectUri });
+  return res.redirect(302, buildAuthUrl({ state, codeChallenge: challenge, redirectUri }));
 });
 
 /**
@@ -275,39 +299,47 @@ router.get('/google', (req, res) => {
 router.get(
   '/google/callback',
   asyncHandler(async (req, res) => {
+    const stored = readOAuthCookie(req);
+    const returnOrigin = stored?.returnOrigin || config.clientUrl;
     try {
-      if (!isGoogleConfigured()) return clientErrorRedirect(res, 'google_disabled');
+      if (!isGoogleConfigured()) return clientErrorRedirect(res, 'google_disabled', returnOrigin);
 
       const { code, state, error } = req.query;
-      if (error) return clientErrorRedirect(res, 'google_denied');
+      if (error) return clientErrorRedirect(res, 'google_denied', returnOrigin);
 
-      const stored = readOAuthCookie(req);
-      if (!code || !state || !stored || !statesMatch(stored.state, state)) {
-        return clientErrorRedirect(res, 'google_state');
+      if (
+        typeof code !== 'string' ||
+        typeof state !== 'string' ||
+        !code ||
+        !state ||
+        !stored ||
+        !statesMatch(stored.state, state)
+      ) {
+        return clientErrorRedirect(res, 'google_state', returnOrigin);
       }
 
-      const tokens = await exchangeCode(String(code), stored.codeVerifier);
-      if (!tokens?.id_token) return clientErrorRedirect(res, 'google_token');
+      const tokens = await exchangeCode(code, stored.codeVerifier, stored.redirectUri);
+      if (!tokens?.id_token) return clientErrorRedirect(res, 'google_token', returnOrigin);
 
       const profile = await verifyGoogleIdToken(tokens.id_token);
-      if (!profile?.sub) return clientErrorRedirect(res, 'google_token');
-      if (!profile.email) return clientErrorRedirect(res, 'google_email');
+      if (!profile?.sub) return clientErrorRedirect(res, 'google_token', returnOrigin);
+      if (!profile.email) return clientErrorRedirect(res, 'google_email', returnOrigin);
       if (profile.email_verified !== true) {
-        return clientErrorRedirect(res, 'google_email_unverified');
+        return clientErrorRedirect(res, 'google_email_unverified', returnOrigin);
       }
 
       const user = await findOrCreateGoogleUser(profile);
-      if (!user || user.status !== 'active') return clientErrorRedirect(res, 'google_suspended');
+      if (!user || user.status !== 'active') return clientErrorRedirect(res, 'google_suspended', returnOrigin);
 
       setSessionCookie(res, signToken(user));
       setCsrfCookie(res);
       setAuthHintCookie(res);
       clearOAuthCookie(res);
-      return res.redirect(302, `${config.clientUrl}/auth/callback`);
+      return res.redirect(302, `${returnOrigin}/auth/callback`);
     } catch (err) {
       // Never leak provider or internal detail to the browser; log for operators.
       console.error('[google] sign-in failed:', err.message);
-      return clientErrorRedirect(res, 'google_failed');
+      return clientErrorRedirect(res, 'google_failed', returnOrigin);
     }
   }),
 );

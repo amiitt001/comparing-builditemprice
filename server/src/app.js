@@ -8,7 +8,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { config } from './config.js';
+import { config, isAllowedOrigin } from './config.js';
 import { db } from './db/index.js';
 import { attachUser, ensureCsrfCookie, csrfProtection } from './lib/auth.js';
 import { notFoundHandler, errorHandler } from './middleware/error.js';
@@ -30,23 +30,6 @@ const app = express();
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-
-/**
- * Only origins we explicitly trust may make credentialed requests. The caller's
- * own origin is reflected back (never `*`, which browsers reject alongside
- * credentials). Outside production any localhost port is also accepted so the
- * Vite dev server keeps working if it falls back to another port.
- */
-const DEV_LOCAL_ORIGIN =
-  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
-
-function isAllowedOrigin(origin) {
-  if (!origin) return true; // non-browser clients (curl, server-to-server, tests)
-  const allowed = config.clientOrigins;
-  if (allowed.includes('*') || allowed.includes(origin)) return true;
-  if (!config.isProd && DEV_LOCAL_ORIGIN.test(origin)) return true;
-  return false;
-}
 
 app.use(
   helmet({

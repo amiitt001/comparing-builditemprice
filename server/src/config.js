@@ -83,6 +83,9 @@ function normalizeOrigin(value) {
   const trimmed = String(value || '').trim().replace(/\/+$/, '');
   if (!trimmed) return '';
   if (trimmed === '*' && !isProd) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    throw new Error('Expected an exact browser origin for CORS or OAuth. Hosted Vercel origins require HTTPS.');
+  }
   const url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
   if (url.hostname.includes('*') || url.username || url.password || url.pathname !== '/' ||
       url.search || url.hash || (hostedVercel && url.protocol !== 'https:')) {
@@ -90,6 +93,27 @@ function normalizeOrigin(value) {
   }
   return url.origin;
 }
+
+function normalizeCallbackUrl(value, fallbackOrigin) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  try {
+    const url = trimmed.startsWith('/')
+      ? (fallbackOrigin ? new URL(trimmed, fallbackOrigin) : null)
+      : new URL(trimmed);
+    if (!url) return '';
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
+      return '';
+    }
+    if (hostedVercel && url.protocol !== 'https:') return '';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
+const DEV_LOCAL_ORIGIN =
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
 
 const vercelOrigins = [
   process.env.VERCEL_URL,
@@ -121,9 +145,30 @@ const canonicalVercelHost =
 // forces the Secure flag on regardless of how COOKIE_SECURE is configured.
 const cookieSameSite = (process.env.COOKIE_SAME_SITE || (isProd && !hostedVercel ? 'none' : 'lax')).toLowerCase();
 
+const clientUrl = (() => {
+  const first = normalizeOrigin(
+    (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '').split(',')[0],
+  );
+  if (first && first !== '*') return first;
+  return normalizeOrigin(canonicalVercelHost) || (isProd ? '' : 'http://localhost:5173');
+})();
+
+const googleCallbackUrls = (() => {
+  const raw = (process.env.GOOGLE_CALLBACK_URL || '').trim();
+  if (raw) {
+    const parsed = raw
+      .split(',')
+      .map((entry) => normalizeCallbackUrl(entry, clientUrl))
+      .filter(Boolean);
+    return [...new Set(parsed)];
+  }
+  return clientUrl ? [`${clientUrl}/api/auth/google/callback`] : [];
+})();
+
 export const config = {
   env: process.env.NODE_ENV || 'development',
   isProd,
+  hostedVercel,
   isVercel: Boolean(process.env.VERCEL),
   port: Number(process.env.PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || '',
@@ -157,20 +202,15 @@ export const config = {
   // Canonical browser origin the API redirects back to after an OAuth round-trip.
   // Never `*` (which is meaningless as a redirect target); fall back to Vercel's
   // deployment origin when hosted on Vercel, or the dev origin locally.
-  clientUrl: (() => {
-    const first = normalizeOrigin(
-      (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '').split(',')[0],
-    );
-    if (first && first !== '*') return first;
-    return normalizeOrigin(canonicalVercelHost) || (isProd ? '' : 'http://localhost:5173');
-  })(),
+  clientUrl,
   // Google OAuth 2.0 / OpenID Connect. Values are read from the environment and
-  // never logged or returned to clients; `google` routes are only enabled when
-  // all three are present.
+  // never logged or returned to clients; when GOOGLE_CALLBACK_URL is omitted,
+  // a safe callback URL is derived from `clientUrl` when available.
   google: {
-    clientId: process.env.GOOGLE_CLIENT_ID || '',
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
-    callbackUrl: process.env.GOOGLE_CALLBACK_URL || '',
+    clientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+    clientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
+    callbackUrl: googleCallbackUrls[0] || '',
+    callbackUrls: googleCallbackUrls,
   },
   // Twilio Verify (SMS OTP). Credentials are read from the backend environment
   // only and never logged or returned to clients. Authentication uses an API Key
@@ -211,3 +251,26 @@ export const config = {
   // `npm run seed` asks for an explicit value. Production never reaches this.
   seedPassword: process.env.SEED_PASSWORD || '',
 };
+
+/**
+ * Only origins we explicitly trust may make credentialed requests. The caller's
+ * own origin is reflected back (never `*`, which browsers reject alongside
+ * credentials). Outside production any localhost port is also accepted so the
+ * Vite dev server keeps working if it falls back to another port.
+ */
+export function isAllowedOrigin(origin) {
+  if (!origin) return true; // non-browser clients (curl, server-to-server, tests)
+  if (config.clientOrigins.includes('*') || config.clientOrigins.includes(origin)) return true;
+  if (!config.isProd && DEV_LOCAL_ORIGIN.test(origin)) return true;
+  return false;
+}
+
+/** Strict origin check for OAuth redirect targets (never allows `*` or empty). */
+export function isAllowedRedirectOrigin(origin) {
+  if (!origin || origin === '*') return false;
+  if (config.hostedVercel && !origin.startsWith('https://')) return false;
+  if (config.clientUrl && origin === config.clientUrl) return true;
+  if (config.clientOrigins.includes(origin)) return true;
+  if (!config.isProd && DEV_LOCAL_ORIGIN.test(origin)) return true;
+  return false;
+}

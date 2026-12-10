@@ -271,7 +271,10 @@ router.patch(
     }
 
     const user = await db.one(
-      'UPDATE users SET status = $1 WHERE id = $2 RETURNING id, name, status',
+      `UPDATE users
+          SET status = $1,
+              session_version = CASE WHEN $1 = 'suspended' THEN session_version + 1 ELSE session_version END
+        WHERE id = $2 RETURNING id, name, status`,
       [req.body.status, id],
     );
     if (!user) throw notFound('User not found');
@@ -637,7 +640,11 @@ router.get(
     );
 
     const header = ['Category', 'Material', 'Brand', 'Unit', 'Supplier', 'City', 'State', 'Verified', 'Price (INR)', 'Stock', 'Last Updated'];
-    const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const escape = (v) => {
+      const raw = String(v ?? '');
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const csv = [header.join(','), ...rows.map((r) => [
       r.category, r.material, r.brand, r.unit, r.supplier, r.city, r.state,
       r.verified ? 'Yes' : 'No', r.price, r.stock_status, new Date(r.updated_at).toISOString(),

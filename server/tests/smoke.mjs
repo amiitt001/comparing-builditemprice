@@ -31,12 +31,13 @@ async function check(name, fn) {
   }
 }
 
-async function call(pathname, { method = 'GET', body, token, cookies, csrf, redirect } = {}) {
+async function call(pathname, { method = 'GET', body, token, cookies, csrf, redirect, headers } = {}) {
   const res = await fetch(`${BASE}${pathname}`, {
     method,
     redirect,
     headers: {
       'content-type': 'application/json',
+      ...(headers || {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(cookies ? { cookie: cookies } : {}),
       ...(csrf ? { 'x-csrf-token': csrf } : {}),
@@ -1016,6 +1017,18 @@ const googleProfiles = {
     email_verified: true,
     name: 'Linked Admin',
   },
+  'idtoken:conflict-sub': {
+    sub: 'google-sub-conflict-attacker',
+    email: 'contractor@buildprice.in',
+    email_verified: true,
+    name: 'Conflicting Sub',
+  },
+  'idtoken:suspended-user': {
+    sub: 'google-sub-suspended',
+    email: 'suspended.google@example.in',
+    email_verified: true,
+    name: 'Suspended User',
+  },
   'idtoken:unverified': {
     sub: 'google-sub-unverified',
     email: 'google.unverified@example.in',
@@ -1050,8 +1063,8 @@ const fakeGoogle = {
 __setGoogleClientForTests(fakeGoogle);
 
 /** Start the flow: returns the 302, its state cookie jar and the state value. */
-async function beginGoogle() {
-  const r = await call('/api/auth/google', { redirect: 'manual' });
+async function beginGoogle(headers) {
+  const r = await call('/api/auth/google', { redirect: 'manual', headers });
   const jar = {};
   absorbJar(jar, r.setCookie);
   const location = r.headers.get('location') || '';
@@ -1229,6 +1242,70 @@ await check('repeated Google sign-in does not duplicate the user', async () => {
   expect(me.body.data.user.email === newGoogleEmail, 'wrong user on repeat sign-in');
   const count = await db.scalar('SELECT count(*)::int AS c FROM users WHERE lower(email) = $1', [newGoogleEmail]);
   expect(count === 1, `expected 1 user, found ${count}`);
+});
+
+await check('Google OAuth preserves allowed local origins and ignores untrusted referers', async () => {
+  const local4000 = await beginGoogle({ referer: 'http://localhost:4000/login' });
+  const cbLocal = await googleCallback(local4000.jar, local4000.state, 'new-user');
+  expect(cbLocal.status === 302, `status ${cbLocal.status}`);
+  expect(
+    cbLocal.headers.get('location') === 'http://localhost:4000/auth/callback',
+    `expected :4000 redirect, got ${cbLocal.headers.get('location')}`,
+  );
+
+  const untrusted = await beginGoogle({ referer: 'https://evil.example.com/login' });
+  const cbUntrusted = await googleCallback(untrusted.jar, untrusted.state, 'new-user');
+  expect(cbUntrusted.status === 302, `status ${cbUntrusted.status}`);
+  expect(
+    cbUntrusted.headers.get('location') === 'http://localhost:5173/auth/callback',
+    `untrusted referer leaked into redirect: ${cbUntrusted.headers.get('location')}`,
+  );
+});
+
+await check('Google OAuth rejects conflicting google_sub and does not mutate suspended accounts', async () => {
+  const conflictStart = await beginGoogle();
+  const conflictCb = await googleCallback(conflictStart.jar, conflictStart.state, 'conflict-sub');
+  expect(conflictCb.status === 302, `conflict status ${conflictCb.status}`);
+  expect(
+    (conflictCb.headers.get('location') || '').includes('error=google_failed'),
+    `expected google_failed, got ${conflictCb.headers.get('location')}`,
+  );
+  const row = await db.one('SELECT google_sub FROM users WHERE id = $1', [contractorId]);
+  expect(row.google_sub === 'google-sub-link-contractor', 'existing google_sub was overwritten');
+
+  const { hashPassword } = await import('../src/lib/password.js');
+  const suspended = await db.one(
+    `INSERT INTO users (name, email, password_hash, role, status)
+     VALUES ('Suspended Google', 'suspended.google@example.in', $1, 'contractor', 'suspended')
+     RETURNING id`,
+    [await hashPassword('Suspended@123')],
+  );
+  try {
+    const suspStart = await beginGoogle();
+    const suspCb = await googleCallback(suspStart.jar, suspStart.state, 'suspended-user');
+    expect(suspCb.status === 302, `suspended status ${suspCb.status}`);
+    expect(
+      (suspCb.headers.get('location') || '').includes('error=google_suspended'),
+      `expected google_suspended, got ${suspCb.headers.get('location')}`,
+    );
+    const after = await db.one('SELECT google_sub FROM users WHERE id = $1', [suspended.id]);
+    expect(after.google_sub === null, 'suspended user had google_sub linked');
+  } finally {
+    await db.query('DELETE FROM users WHERE id = $1', [suspended.id]);
+  }
+});
+
+await check('Google OAuth rejects array query parameters cleanly', async () => {
+  const start = await beginGoogle();
+  const cb = await call('/api/auth/google/callback?state=a&state=b&code=x&code=y', {
+    cookies: cookieHeader(start.jar),
+    redirect: 'manual',
+  });
+  expect(cb.status === 302, `status ${cb.status}`);
+  expect(
+    (cb.headers.get('location') || '').includes('error=google_state'),
+    `bad location ${cb.headers.get('location')}`,
+  );
 });
 
 } else {
@@ -1955,6 +2032,84 @@ await check('regression: profile edits reject malformed phone and unknown city',
   });
   expect(badCity.status === 400, `bad city gave ${badCity.status}`);
   expect(badCity.body.error.details.city, 'bad city had no field error');
+});
+
+await check('regression: suspending a user bumps session_version and revokes prior tokens', async () => {
+  if (process.env.BP_INPROCESS_TESTS !== '1') {
+    console.log('  skip suspension session revocation check (external server)');
+    return;
+  }
+  const email = `suspend${Date.now()}@example.in`;
+  const reg = await call('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Suspend Target',
+      email,
+      password: 'Testpass123',
+      role: 'contractor',
+      city: 'Bengaluru',
+    },
+  });
+  expect(reg.status === 201, `register ${reg.status}`);
+  const targetId = reg.body.data.user.id;
+  const oldToken = await mintToken(email);
+
+  const adminToken = await mintToken('admin@buildprice.in');
+  const susp = await call(`/api/admin/users/${targetId}/status`, {
+    method: 'PATCH',
+    token: adminToken,
+    body: { status: 'suspended' },
+  });
+  expect(susp.status === 200, `suspend ${susp.status}`);
+
+  const reactivate = await call(`/api/admin/users/${targetId}/status`, {
+    method: 'PATCH',
+    token: adminToken,
+    body: { status: 'active' },
+  });
+  expect(reactivate.status === 200, `reactivate ${reactivate.status}`);
+
+  // Pre-suspension token must remain invalid even after reactivation.
+  const replay = await call('/api/auth/me', { token: oldToken });
+  expect(replay.status === 401, `pre-suspension token survived reactivation: ${replay.status}`);
+
+  const { db } = await import('../src/db/index.js');
+  await db.query('DELETE FROM users WHERE id = $1', [targetId]);
+});
+
+await check('admin CSV report neutralizes spreadsheet formula prefixes', async () => {
+  if (process.env.BP_INPROCESS_TESTS !== '1') {
+    console.log('  skip CSV formula neutralization check (external server)');
+    return;
+  }
+  const { db } = await import('../src/db/index.js');
+  const adminToken = await mintToken('admin@buildprice.in');
+  const mat = await db.one(
+    `INSERT INTO materials (name, slug, category, unit)
+     VALUES ('=HYPERLINK("http://evil.test","Click")', 'csv-formula-test', 'Cement', 'bag')
+     RETURNING id`,
+  );
+  const sup = await db.one('SELECT id FROM suppliers LIMIT 1');
+  await db.query(
+    `INSERT INTO listings (supplier_id, material_id, price) VALUES ($1, $2, 100)`,
+    [sup.id, mat.id],
+  );
+  try {
+    const csv = await call('/api/admin/report.csv', { token: adminToken });
+    expect(csv.status === 200, `csv status ${csv.status}`);
+    expect(
+      csv.text.includes('"\'=HYPERLINK(""http://evil.test"",""Click"")"'),
+      'CSV formula prefix was not neutralized',
+    );
+  } finally {
+    await db.query('DELETE FROM materials WHERE id = $1', [mat.id]);
+  }
+});
+
+await check('geo haversineKm handles zero coordinates accurately', async () => {
+  const { haversineKm } = await import('../src/lib/geo.js');
+  const d = haversineKm({ lat: 0, lng: 0 }, { lat: 0, lng: 1 });
+  expect(typeof d === 'number' && d > 110 && d < 112, `unexpected distance ${d}`);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

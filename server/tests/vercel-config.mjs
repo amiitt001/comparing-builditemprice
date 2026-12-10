@@ -51,3 +51,29 @@ test('bundled Supabase CA matches the PEM file on disk and works without filesys
     await db.close();
   }
 });
+
+test('Google OAuth derives a safe Vercel callback URL when omitted and supports multi-origin callbacks', async () => {
+  process.env.CLIENT_ORIGIN = '';
+  process.env.CLIENT_URL = '';
+  process.env.GOOGLE_CLIENT_ID = 'id.apps.googleusercontent.com';
+  process.env.GOOGLE_CLIENT_SECRET = 'secret';
+  process.env.GOOGLE_CALLBACK_URL = '';
+
+  const derived = await import('../src/config.js?google-derived');
+  assert.equal(derived.config.google.callbackUrl, 'https://preview.example.org/api/auth/google/callback');
+  assert.equal(derived.isAllowedRedirectOrigin('https://branch.example.org'), true);
+  assert.equal(derived.isAllowedRedirectOrigin('http://branch.example.org'), false);
+  assert.equal(derived.isAllowedRedirectOrigin('*'), false);
+
+  process.env.GOOGLE_CALLBACK_URL =
+    'https://preview.example.org/api/auth/google/callback, https://branch.example.org/api/auth/google/callback';
+  const multi = await import('../src/config.js?google-multi');
+  assert.deepEqual(multi.config.google.callbackUrls, [
+    'https://preview.example.org/api/auth/google/callback',
+    'https://branch.example.org/api/auth/google/callback',
+  ]);
+
+  process.env.GOOGLE_CALLBACK_URL = 'http://insecure.example.org/api/auth/google/callback';
+  const insecure = await import('../src/config.js?google-insecure');
+  assert.equal(insecure.config.google.callbackUrl, '');
+});
